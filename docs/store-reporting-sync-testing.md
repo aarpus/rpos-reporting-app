@@ -141,7 +141,7 @@ For a new standalone Postman request, copy the single-order JSON body, use
 **Body > raw > JSON**, and paste this into **Scripts > Pre-request**:
 
 ```javascript
-const storeCode = String(pm.variables.get("storeCode") || "").trim().toUpperCase();
+const storeCode = String(pm.variables.get("storeCode") || "").trim();
 const keyId = String(pm.variables.get("keyId") || "").trim();
 const secretBase64 = String(pm.variables.get("posSecret") || "").trim();
 if (!storeCode || !keyId || !secretBase64) {

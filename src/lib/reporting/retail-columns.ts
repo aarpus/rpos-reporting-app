@@ -22,7 +22,7 @@ const quoteIdent = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 function retailSql() {
   const sql = retailReportingSql;
-  if (!sql.includes("tbl_shift_end_report") || !sql.includes("tbl_day_end_report") || !sql.includes("tbl_transaction_journal_report") || !sql.includes("tbl_creditcard_detail") || !sql.includes("tbl_monthly_sales_tax") || !sql.includes("tbl_invoice_report") || !sql.includes("tbl_noupc_detail") || sql.includes("tbl_rpt_order") || !/create\s+table/i.test(sql))
+  if (!sql.includes("tbl_shift_end_report") || !sql.includes("tbl_day_end_report") || !sql.includes("tbl_transaction_journal_report") || !sql.includes("tbl_creditcard_detail") || !sql.includes("tbl_monthly_sales_tax") || !sql.includes("tbl_invoice_report") || !sql.includes("tbl_noupc_detail") || !sql.includes("tbl_dashboard_day") || sql.includes("tbl_rpt_order") || !/create\s+table/i.test(sql))
     throw new ReportingError("Retail reporting tables are not available yet.", 503);
   return sql;
 }

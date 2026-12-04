@@ -2,9 +2,13 @@
 
 Source: every `src/app/api/**/route.ts` in the working tree. Requests/responses are JSON unless handled by Auth.js. Expected custom failures use `{ "error": "message" }`; uncaught database exceptions in several admin/notification routes use framework error handling, so there is no universal JSON 500 contract. Unsupported verbs are not implemented. No CORS policy is explicitly configured.
 
+## Readable site
+
+`npm run docs:api` generates `public/apidoc` from the `@api` comments above the handlers under `src/app/api` and from root `apidoc.json` (`input` / `output`). With the app running, open `/apidoc`. That path redirects to `/apidoc/index.html` so the generated page can load its assets. The HTML site publishes the POS groups only: POS events, POS restaurant, and POS retail. Dashboard authentication, stores, admin, notifications, and report-read routes stay in this markdown file and are not part of the generated site. Examples use placeholder store codes and signatures.
+
 ## Common authorization and shapes
 
-**Session** means `getRequestUser()` checks a valid session plus active database identity (401 otherwise). **Store** additionally requires active accessible store (403 otherwise). **Admin** adds current database ADMIN role (403 for USER). Store codes in camelCase APIs normalize by trim/uppercase. Reporting query uses `store_code` and resolves its registered schema in a repeatable-read read-only transaction.
+**Session** means `getRequestUser()` checks a valid session plus active database identity (401 otherwise). **Store** additionally requires active accessible store (403 otherwise). **Admin** adds current database ADMIN role (403 for USER). Store codes in camelCase APIs normalize by trim and keep the entered case. Reporting query uses `store_code` and resolves its registered schema in a repeatable-read read-only transaction.
 
 | Shape | Fields |
 | --- | --- |
@@ -126,23 +130,34 @@ Same POS signature, size limit, and status codes as the order endpoint. Source `
 
 ### POST `/api/pos/reporting/restaurant/shift`
 
-Same authentication and status codes. Source `src/app/api/pos/reporting/restaurant/shift/route.ts`. One shift object per request. `batch_code` is required and must already exist on `tbl_rpt_batch` for the signed store. Create the batch before the shift. A missing batch returns 409 `Create the batch before this shift.` Upsert key is `shift_code`.
+Source `src/app/api/pos/reporting/restaurant/shift/route.ts`, `src/lib/reporting/restaurant-shift-snapshot.ts`, `restaurant-shift-sync.ts`. Same HMAC headers and restaurant-store check as the order route. The body is `{ request_id, shift }`. It does not use `source_revision` or `store_code`. `request_id` is returned and is not stored. `store_id` is the signed store code. The same `shift_id` and content returns 200 `{status:"duplicate",request_id,shift_id}`. Changed content overwrites that id and returns 201 `{status:"accepted",request_id,shift_id}`. `Close` requires `shift_end`. `Open` may leave `shift_end` null. Money values are exact two-decimal strings. Omitted JSON sections are stored empty. A batch row is not required. Header Cache-Control=no-store. The route writes `tbl_rpt_shift` only.
 
 ```json
 {
-  "request_id": "example-shift-1-revision-1",
-  "source_revision": "1",
+  "request_id": "example-restaurant-shift-7",
   "shift": {
-    "store_code": "EXAMPLE",
-    "shift_code": "SHIFT-AM",
-    "batch_code": "BATCH-20261014"
+    "shift_id": "7",
+    "shift_code": "Shift# 7",
+    "station_code": "MS27",
+    "station_name": "MS27",
+    "business_date": "2026-09-10",
+    "batchid": "9001",
+    "batch_code": "BATCH-20260910",
+    "shift_start": "2026-09-10T14:19:00+05:30",
+    "shift_end": "2026-09-10T14:53:00+05:30",
+    "status": "Close",
+    "summary": { "user_name": "Acute POS", "lines": [{ "label": "Net Sales", "value": "228.96", "kind": "money" }] }
   }
 }
 ```
 
-Sample bodies: `docs/postman/store-reporting-batch.postman_data.json` and `docs/postman/store-reporting-shift.postman_data.json`. Post the batch sample before the shift sample.
+`summary` is an object with optional `user_name` and `lines`. Each line is `{label,value,kind}` and `kind` is `money`, `count`, or `text`. `department_sales`, `cash_audit`, `card_payments`, `return_void_trans`, `discounts`, and `void_items` are arrays of at most 200 objects. The full sample that fills the Shift End detail is `docs/postman/store-reporting-shift.postman_data.json`. Batch samples stay in `docs/postman/store-reporting-batch.postman_data.json` and are independent of this route.
 
-These three routes accept a store only when `public.stores.store_type` is `RESTAURANT`. A retail store receives 403 `Restaurant reporting is not available for this store.` The caller does not send a store type. The signed `X-Store-Code` selects the registered store, and the server reads its type.
+### GET `/api/reporting/restaurant/shift-end`
+
+Source `src/app/api/reporting/restaurant/shift-end/route.ts`, `src/lib/reporting/restaurant-shift-read.ts`. Session and registered store authorization. The store must be `RESTAURANT`. Required query `store_code`. List mode also requires `from` and `to` (inclusive YYYY-MM-DD, from<=to) and keeps rows whose `business_date` is inside that range. Detail mode sends `id`, the report row id, and does not use the dates.
+
+The order, batch, and shift POS routes accept a store only when `public.stores.store_type` is `RESTAURANT`. A retail store receives 403 `Restaurant reporting is not available for this store.` The caller does not send a store type. The signed `X-Store-Code` selects the registered store, and the server reads its type.
 
 ### POST `/api/pos/reporting/retail/shift`
 
@@ -240,11 +255,17 @@ Source `src/app/api/pos/reporting/retail/credit-card-transaction/route.ts`, `src
 
 ### POST `/api/pos/reporting/retail/monthly-sales-tax`
 
+Column validation (2026-12-01): optional case-sensitive `TaxName` accepts text, including empty strings, up to 100 characters without NUL. Optional `TaxRate` normalizes to an exact four-decimal string. Other columns after `Date` remain two-decimal money strings. Extra trailing zeros normalize without rounding (`-30.390` becomes `-30.39`); nonzero precision beyond the column's scale is rejected. The Total row leaves tax name and rate blank.
+
 Source `src/app/api/pos/reporting/retail/monthly-sales-tax/route.ts`, `src/lib/reporting/retail-monthly-sales-tax.ts`. Same HMAC auth and `201 accepted` / `200 duplicate` result as the shift route. The body is `{ request_id, monthly_sales_tax }`. Upsert is by `report_month` (`YYYY-MM`) into `tbl_monthly_sales_tax`. `columns` is the ordered header list and the first header is `Date`. `rows` is `{ "cells", "emphasize" }`, and each `cells` list matches the header count. Money cells are two-decimal strings. A row whose first cell is `Total` is rejected. Sample rows: `docs/postman/store-reporting-retail-monthly-sales-tax.postman_data.json`. Postman must send one object per request.
 
 ### POST `/api/pos/reporting/retail/invoice`
 
-Source `src/app/api/pos/reporting/retail/invoice/route.ts`, `src/lib/reporting/retail-invoice.ts`. Same HMAC auth and `201 accepted` / `200 duplicate` result as the shift route. The body is `{ request_id, invoice }`. Upsert is by `invoiceid` and `invoice_type` into `tbl_invoice_report`. Header amounts are two-decimal numbers and may be negative. `lines`, `profit_lines`, `cost_lines`, `qty_lines`, and `log` are arrays of at most 200 rows. Line money stays an exact string. `profit_totals` is printed as sent. Sample rows: `docs/postman/store-reporting-retail-invoice.postman_data.json`. Postman must send one object per request.
+Source `src/app/api/pos/reporting/retail/invoice/route.ts`, `src/lib/reporting/retail-invoice.ts`. Same HMAC auth and `201 accepted` / `200 duplicate` result as the shift route. The body is `{ request_id, invoice }`. Upsert is by `invoiceid` and `invoice_type` into `tbl_invoice_report`. Header amounts are two-decimal numbers and may be negative. `po_id` and `vendorno` are required strings of at most 100 characters. `due_date` is an ISO timestamp with an offset, stored as a UTC `timestamp`. `ispaid` is a boolean. `amount` and `qty` are exact two-decimal numbers with at most 16 digits before the decimal and may be negative. `qty` is `numeric(18,2)`. `lines`, `profit_lines`, `cost_lines`, `qty_lines`, and `log` are arrays of at most 200 rows. Line money stays an exact string. `profit_totals` is printed as sent. Sample rows: `docs/postman/store-reporting-retail-invoice.postman_data.json`. Postman must send one object per request.
+
+### POST `/api/pos/reporting/retail/dashboard-day`
+
+Source `src/app/api/pos/reporting/retail/dashboard-day/route.ts`, `src/lib/reporting/retail-dashboard-day.ts`. Same HMAC auth as the shift route. The body is `{ request_id, dashboard_day }`. The only match is `batch_id` in `tbl_dashboard_day`. A new `batch_id` inserts the row and returns 201 `accepted`. An existing `batch_id` updates that row and returns 200 `updated` on every later call, including when a transaction changes the counts or amounts. This route does not return `duplicate`. `business_date` is `YYYY-MM-DD`. Counts are exact integers and may be negative. `totalinventorycase` and `totalinventoryunit` are exact integers. Money is a two-decimal number with at most 16 digits before the decimal and may be negative. Sample rows: `docs/postman/store-reporting-retail-dashboard-day.postman_data.json`. Postman must send one object per request.
 
 ### POST `/api/pos/reporting/retail/no-upc-detail`
 
@@ -282,7 +303,7 @@ These additional retail routes use the same authentication, one-object envelope,
 }
 ```
 
-Restaurant success: 201 for accepted; 200 duplicate/stale; `{status:"accepted"|"duplicate"|"stale",request_id,source_revision}`. Header Cache-Control=no-store. Retry identical snapshots after temporary failures; changed content needs a new request ID and appropriately higher source revision. See [BUSINESS_LOGIC.md](BUSINESS_LOGIC.md) for the full comparison rules and existing Postman examples in `docs/postman/`.
+Order and batch success: 201 for accepted; 200 duplicate/stale; `{status:"accepted"|"duplicate"|"stale",request_id,source_revision}`. Shift success: 201 accepted or 200 duplicate; `{status,request_id,shift_id}` with no `source_revision`. Header Cache-Control=no-store. Retry identical snapshots after temporary failures. Order and batch changes need a new request ID and a higher source revision. A shift change for the same `shift_id` overwrites that row. See [BUSINESS_LOGIC.md](BUSINESS_LOGIC.md) for the full comparison rules and existing Postman examples in `docs/postman/`.
 
 ## Live reporting reads
 
@@ -343,13 +364,19 @@ Source `src/app/api/reporting/retail/monthly-sales-tax/route.ts`, `src/lib/repor
 
 Source `src/app/api/reporting/retail/invoice/route.ts`, `src/lib/reporting/retail-invoice.ts`. Same session and retail-store rules as Shift End. List mode requires `store_code`, `from`, and `to`. Optional `amount_from`, `amount_to`, `invoice_type` (`RC` or `OP`), exact `supplier_name`, and a case-insensitive `supplier_invoice_no` substring narrow the list. Detail mode sends `id` and `type`.
 
-List 200 `{storeCode,timezone,suppliers,rows}`. A row matches when the store-local date of `invoice_datetime` is between `from` and `to`. `suppliers` is the distinct supplier names in that date match, before the supplier filter. List rows do not include the line arrays. Detail 200 `{storeCode,timezone,invoice}`. Missing id is 404. A missing `tbl_invoice_report` on an already provisioned schema returns 503.
+List 200 `{storeCode,timezone,suppliers,rows}`. A row matches when the store-local date of `invoice_datetime` is between `from` and `to`. `suppliers` is the distinct supplier names in that date match, before the supplier filter. List rows do not include the line arrays. Detail 200 `{storeCode,timezone,invoice}`. The invoice object includes `po_id`, `due_date`, `ispaid`, `vendorno`, `amount`, and `qty`. A row written before those columns were filled returns null for them. Missing id is 404. A missing `tbl_invoice_report` on an already provisioned schema returns 503.
 
 ### GET `/api/reporting/retail/no-upc-detail`
 
 Source `src/app/api/reporting/retail/no-upc-detail/route.ts`, `src/lib/reporting/retail-noupc.ts`. Same session and retail-store rules as Shift End. Requires `store_code`, `from`, and `to`.
 
 200 `{storeCode,timezone,rows}`. A row matches when the store-local date of `transaction_datetime` is between `from` and `to`. Amounts are decimal strings. The screen groups the rows by department and adds a Sub Total. A missing `tbl_noupc_detail` on an already provisioned schema returns 503.
+
+### GET `/api/reporting/retail/dashboard-day`
+
+Source `src/app/api/reporting/retail/dashboard-day/route.ts`, `src/lib/reporting/retail-dashboard-day.ts`. Same session and retail-store rules as Shift End. Requires `store_code` and `date` (`YYYY-MM-DD`).
+
+200 `{storeCode,timezone,date,totals,sales,trend,invoices,reminders}`. `totals` adds every `tbl_dashboard_day` row for that `business_date`. Counts and inventory quantities are exact integer strings. Money is a two-decimal string. A date with no rows returns zeros. `sales` lists `tbl_day_end_report` rows whose store-local `start_date_time` equals `date`, ordered by that time. Each sales row uses `department_sales.total`: `transactions` is `trans`, `quantity` is `quantity`, `gross` is `total`, and `net` is `subTotal`. A missing total field is `0` or `0.00`. A date with no day-end rows returns an empty `sales` list. A missing `tbl_dashboard_day` or `tbl_day_end_report` on an already provisioned schema returns 503. `trend` is the seven store-local start dates ending on `date`. Each day adds `sales_summary` values labeled `Gross Sales Amount` and `Net Sales Amount`. A day with no batch is `0.00`. `invoices` lists `tbl_invoice_report` rows whose store-local `invoice_datetime` falls in the seven days ending on `date`, newest first. Each row is `invoice` from `invoice_no`, `supplier` from `supplier_name`, `qty`, and `amount`. A null `qty` or `amount` stays null. A window with no invoices returns an empty list. A missing `tbl_invoice_report` or `qty` column on an already provisioned schema returns 503. `reminders` lists every `tbl_invoice_report` row whose `po_id` is exactly `0`, ordered by `due_date`. Each row is `due` from `due_date`, `supplier` from `supplier_name`, `vendorno`, and `amount`. A null due date, vendor number, or amount stays null. Rows with any other `po_id` are left out. The retail home page uses `totals` for the summary tiles and the open-work tiles, `sales` for Sales Detail, `trend` for Sales Trend, `invoices` for Invoices (Last 7 Days), and `reminders` for Invoice Payment Reminder.
 
 These endpoints have different date and monetary semantics: consult [BUSINESS_LOGIC.md](BUSINESS_LOGIC.md) before aligning them.
 
@@ -382,8 +409,10 @@ Generated from route source files, including the Auth.js handler re-export. HEAD
 | `/api/pos/reporting/retail/monthly-sales-tax` | POST | `src/app/api/pos/reporting/retail/monthly-sales-tax/route.ts` |
 | `/api/pos/reporting/retail/invoice` | POST | `src/app/api/pos/reporting/retail/invoice/route.ts` |
 | `/api/pos/reporting/retail/no-upc-detail` | POST | `src/app/api/pos/reporting/retail/no-upc-detail/route.ts` |
+| `/api/pos/reporting/retail/dashboard-day` | POST | `src/app/api/pos/reporting/retail/dashboard-day/route.ts` |
 | `/api/push-subscriptions` | POST, DELETE | `src/app/api/push-subscriptions/route.ts` |
 | `/api/reporting/orders` | GET | `src/app/api/reporting/orders/route.ts` |
+| `/api/reporting/restaurant/shift-end` | GET | `src/app/api/reporting/restaurant/shift-end/route.ts` |
 | `/api/reporting/retail/shift-end` | GET | `src/app/api/reporting/retail/shift-end/route.ts` |
 | `/api/reporting/retail/day-end` | GET | `src/app/api/reporting/retail/day-end/route.ts` |
 | `/api/reporting/retail/transaction-journal` | GET | `src/app/api/reporting/retail/transaction-journal/route.ts` |
@@ -391,6 +420,7 @@ Generated from route source files, including the Auth.js handler re-export. HEAD
 | `/api/reporting/retail/monthly-sales-tax` | GET | `src/app/api/reporting/retail/monthly-sales-tax/route.ts` |
 | `/api/reporting/retail/invoice` | GET | `src/app/api/reporting/retail/invoice/route.ts` |
 | `/api/reporting/retail/no-upc-detail` | GET | `src/app/api/reporting/retail/no-upc-detail/route.ts` |
+| `/api/reporting/retail/dashboard-day` | GET | `src/app/api/reporting/retail/dashboard-day/route.ts` |
 | `/api/reporting/transaction-detail` | GET | `src/app/api/reporting/transaction-detail/route.ts` |
 | `/api/store-selection` | POST | `src/app/api/store-selection/route.ts` |
 | `/api/stores` | GET | `src/app/api/stores/route.ts` |

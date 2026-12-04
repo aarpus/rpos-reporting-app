@@ -119,6 +119,12 @@ CREATE TABLE __SCHEMA__."tbl_invoice_report" (
     "tax" numeric(14,2) NOT NULL DEFAULT 0,
     "deposit" numeric(14,2) NOT NULL DEFAULT 0,
     "total" numeric(14,2) NOT NULL DEFAULT 0,
+    "po_id" varchar,
+    "due_date" timestamp,
+    "ispaid" boolean,
+    "vendorno" varchar,
+    "amount" numeric(18,2),
+    "qty" numeric(18,2),
     "lines" jsonb NOT NULL DEFAULT '[]'::jsonb,
     "profit_lines" jsonb NOT NULL DEFAULT '[]'::jsonb,
     "profit_totals" jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -153,3 +159,22 @@ CREATE TABLE __SCHEMA__."tbl_noupc_detail" (
 );
 CREATE INDEX "tbl_noupc_detail_time_idx"
     ON __SCHEMA__."tbl_noupc_detail" ("transaction_datetime");
+
+CREATE TABLE __SCHEMA__."tbl_dashboard_day" (
+    "id" bigserial PRIMARY KEY NOT NULL,
+    "batch_id" bigint NOT NULL,
+    "business_date" date NOT NULL,
+    "totaltransactions" bigint NOT NULL DEFAULT 0,
+    "grosssale" numeric(18,2) NOT NULL DEFAULT 0,
+    "netsale" numeric(18,2) NOT NULL DEFAULT 0,
+    "voiditems" bigint NOT NULL DEFAULT 0,
+    "discardtransactions" bigint NOT NULL DEFAULT 0,
+    "holdtransactions" bigint NOT NULL DEFAULT 0,
+    "holdsale" numeric(18,2) NOT NULL DEFAULT 0,
+    "pendingpo" bigint NOT NULL DEFAULT 0,
+    "openinvoices" bigint NOT NULL DEFAULT 0,
+    "totalinventorycase" numeric(18,0) NOT NULL DEFAULT 0,
+    "totalinventoryunit" numeric(18,0) NOT NULL DEFAULT 0,
+    "inventoryvalue" numeric(18,2) NOT NULL DEFAULT 0,
+    "created_at" timestamptz(6) NOT NULL DEFAULT now()
+);

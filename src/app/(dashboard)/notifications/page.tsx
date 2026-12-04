@@ -23,12 +23,12 @@ export default function NotificationsPage() {
   useEffect(() => {
     if (deepLinkHandled.current) return;
     const params = new URLSearchParams(window.location.search);
-    const storeCode = params.get("storeCode")?.toUpperCase();
+    const storeCode = params.get("storeCode")?.trim();
     const notificationId = params.get("notificationId");
     if (!storeCode || !notificationId || !stores.some((store) => store.storeCode === storeCode)) return;
     deepLinkHandled.current = true;
     void (async () => {
-      if (storeCode !== selectedStoreCode && !(await selectStore(storeCode))) return;
+      if (storeCode !== selectedStoreCode && !(await selectStore(storeCode, { redirectToDashboard: false }))) return;
       try {
         const result = await markNotificationRead(notificationId, storeCode);
         await queryClient.invalidateQueries({ queryKey: ["notifications", storeCode] });

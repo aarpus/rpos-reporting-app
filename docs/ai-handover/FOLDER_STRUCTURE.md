@@ -248,18 +248,21 @@ src/lib/reporting/retail-credit-card.ts
 src/lib/reporting/retail-monthly-sales-tax.ts
 src/lib/reporting/retail-invoice.ts
 src/lib/reporting/retail-noupc.ts
+src/lib/reporting/retail-dashboard-day.ts
 src/app/api/pos/reporting/retail/day-end-report/route.ts
 src/app/api/pos/reporting/retail/transaction-journal/route.ts
 src/app/api/pos/reporting/retail/credit-card-transaction/route.ts
 src/app/api/pos/reporting/retail/monthly-sales-tax/route.ts
 src/app/api/pos/reporting/retail/invoice/route.ts
 src/app/api/pos/reporting/retail/no-upc-detail/route.ts
+src/app/api/pos/reporting/retail/dashboard-day/route.ts
 src/app/api/reporting/retail/day-end/route.ts
 src/app/api/reporting/retail/transaction-journal/route.ts
 src/app/api/reporting/retail/credit-card-transaction/route.ts
 src/app/api/reporting/retail/monthly-sales-tax/route.ts
 src/app/api/reporting/retail/invoice/route.ts
 src/app/api/reporting/retail/no-upc-detail/route.ts
+src/app/api/reporting/retail/dashboard-day/route.ts
 src/app/(dashboard)/report/day-end-report/page.tsx
 src/app/(dashboard)/report/employee-clock-in-out/_components/data.ts
 src/app/(dashboard)/report/employee-clock-in-out/_components/employee-clock-report.tsx
@@ -377,6 +380,7 @@ src/app/api/pos/reporting/retail/credit-card-transaction/route.ts
 src/app/api/pos/reporting/retail/monthly-sales-tax/route.ts
 src/app/api/pos/reporting/retail/invoice/route.ts
 src/app/api/pos/reporting/retail/no-upc-detail/route.ts
+src/app/api/pos/reporting/retail/dashboard-day/route.ts
 src/app/api/push-subscriptions/route.ts
 src/app/api/reporting/orders/route.ts
 src/app/api/reporting/retail/shift-end/route.ts
@@ -384,6 +388,7 @@ src/app/api/reporting/retail/credit-card-transaction/route.ts
 src/app/api/reporting/retail/monthly-sales-tax/route.ts
 src/app/api/reporting/retail/invoice/route.ts
 src/app/api/reporting/retail/no-upc-detail/route.ts
+src/app/api/reporting/retail/dashboard-day/route.ts
 src/app/api/reporting/transaction-detail/route.ts
 src/app/api/store-selection/route.ts
 src/app/api/stores/route.ts

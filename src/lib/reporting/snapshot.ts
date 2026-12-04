@@ -18,11 +18,6 @@ export type BatchSnapshot = {
   source_revision: string;
   batch: ReportRow;
 };
-export type ShiftSnapshot = {
-  request_id: string;
-  source_revision: string;
-  shift: ReportRow;
-};
 
 export class ReportingError extends Error {
   status: number;
@@ -147,19 +142,10 @@ export function parseSnapshot(value: unknown, storeCode: string): OrderSnapshot 
 }
 
 export function parseBatchSnapshot(value: unknown, storeCode: string): BatchSnapshot {
-  return parseMasterSnapshot(value, storeCode, "batch", "tbl_rpt_batch", "/api/pos/reporting/restaurant/batch");
-}
-
-export function parseShiftSnapshot(value: unknown, storeCode: string): ShiftSnapshot {
-  return parseMasterSnapshot(value, storeCode, "shift", "tbl_rpt_shift", "/api/pos/reporting/restaurant/shift");
-}
-
-function parseMasterSnapshot<K extends "batch" | "shift">(value: unknown, storeCode: string, key: K, table: ReportingTable, path: string): { request_id: string; source_revision: string } & Record<K, ReportRow> {
-  if (Array.isArray(value)) throw new ReportingError(`This endpoint accepts one ${key} object per request, not an array. Send each ${key} separately to ${path}.`);
-  if (!object(value) || Object.keys(value).some((entry) => !["request_id", "source_revision", key].includes(entry))) throw new ReportingError(`Invalid ${key} envelope.`);
+  if (Array.isArray(value)) throw new ReportingError("This endpoint accepts one batch object per request, not an array. Send each batch separately to /api/pos/reporting/restaurant/batch.");
+  if (!object(value) || Object.keys(value).some((entry) => !["request_id", "source_revision", "batch"].includes(entry))) throw new ReportingError("Invalid batch envelope.");
   const identity = requestIdentity(value);
-  const row = parseRow(table, value[key], storeCode);
-  return { ...identity, [key]: row } as { request_id: string; source_revision: string } & Record<K, ReportRow>;
+  return { ...identity, batch: parseRow("tbl_rpt_batch", value.batch, storeCode) };
 }
 
 function validateJson(value: unknown, depth = 0): void {

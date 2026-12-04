@@ -2,6 +2,7 @@
 
 import { useStore } from "@/components/store/store-provider";
 import { Suspense } from "react";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import RetailTransactionJournalReport from "./retail-transaction-journal-report";
 
 export function TransactionJournalEntry() {
@@ -15,11 +16,7 @@ export function TransactionJournalEntry() {
   }
   return (
     <Suspense
-      fallback={
-        <div className="px-4 py-6 text-sm text-text-secondary sm:px-6">
-          Loading transaction journal…
-        </div>
-      }
+      fallback={<ReportSkeleton />}
     >
       <RetailTransactionJournalReport />
     </Suspense>

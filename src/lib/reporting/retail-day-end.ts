@@ -387,6 +387,112 @@ function recordFrom(row: Record<string, unknown>): DayEndRecord {
   return { id: String(row.id), ...storedDayEnd(row) };
 }
 
+export type DashboardSale = {
+  id: string;
+  start_date_time: string;
+  transactions: string;
+  quantity: string;
+  gross: string;
+  net: string;
+};
+
+function saleText(value: unknown, fallback: string) {
+  if (typeof value !== "string") return fallback;
+  const text = value.trim();
+  return text || fallback;
+}
+
+export async function readDashboardSales(db: Pick<Client, "query">, scope: DayEndScope, date: string): Promise<DashboardSale[]> {
+  const result = await db.query(
+    `SELECT "id"::text AS id, "start_date_time",
+            "department_sales"->'total'->>'trans' AS transactions,
+            "department_sales"->'total'->>'quantity' AS quantity,
+            "department_sales"->'total'->>'total' AS gross,
+            COALESCE("department_sales"->'total'->>'subTotal', "department_sales"->'total'->>'subtotal') AS net
+     FROM ${dayEndTable(scope.schemaName)}
+     WHERE ("start_date_time" AT TIME ZONE $1)::date = $2::date
+     ORDER BY "start_date_time" ASC, "id" ASC`,
+    [scope.timezone, date],
+  );
+  return result.rows.map((row) => {
+    const record = row as Record<string, unknown>;
+    const start = storedTime(record.start_date_time, "start_date_time");
+    if (!start) throw new ReportingError("Invalid stored start_date_time.", 503);
+    return {
+      id: String(record.id),
+      start_date_time: start,
+      transactions: saleText(record.transactions, "0"),
+      quantity: saleText(record.quantity, "0"),
+      gross: saleText(record.gross, "0.00"),
+      net: saleText(record.net, "0.00"),
+    };
+  });
+}
+
+export type DashboardTrendPoint = { day: string; gross: string; net: string };
+
+function addMoney(left: string, right: string) {
+  const scale = 2;
+  const parse = (value: string) => {
+    const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value.trim());
+    if (!match) return BigInt(0);
+    const fraction = (match[3] ?? "").padEnd(scale, "0").slice(0, scale);
+    return BigInt(`${match[2]}${fraction}`) * (match[1] === "-" ? BigInt(-1) : BigInt(1));
+  };
+  const total = parse(left) + parse(right);
+  const negative = total < BigInt(0);
+  const digits = (negative ? -total : total).toString().padStart(scale + 1, "0");
+  return `${negative ? "-" : ""}${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
+}
+
+function shiftIsoDate(iso: string, days: number) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return iso;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  date.setUTCDate(date.getUTCDate() + days);
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function summaryAmount(summary: unknown, label: string) {
+  const parsed = parseJson(summary, "sales_summary");
+  if (!Array.isArray(parsed)) return "0.00";
+  let total = "0.00";
+  for (const item of parsed) {
+    if (!object(item) || item.label !== label || typeof item.value !== "string") continue;
+    total = addMoney(total, item.value);
+  }
+  return total;
+}
+
+export async function readDashboardTrend(db: Pick<Client, "query">, scope: DayEndScope, date: string): Promise<DashboardTrendPoint[]> {
+  const from = shiftIsoDate(date, -6);
+  const result = await db.query(
+    `SELECT ("start_date_time" AT TIME ZONE $1)::date::text AS day, "sales_summary"
+     FROM ${dayEndTable(scope.schemaName)}
+     WHERE ("start_date_time" AT TIME ZONE $1)::date BETWEEN $2::date AND $3::date
+     ORDER BY "start_date_time" ASC, "id" ASC`,
+    [scope.timezone, from, date],
+  );
+  const byDay = new Map<string, { gross: string; net: string }>();
+  for (const row of result.rows) {
+    const record = row as Record<string, unknown>;
+    const day = String(record.day).slice(0, 10);
+    const current = byDay.get(day) ?? { gross: "0.00", net: "0.00" };
+    current.gross = addMoney(current.gross, summaryAmount(record.sales_summary, "Gross Sales Amount"));
+    current.net = addMoney(current.net, summaryAmount(record.sales_summary, "Net Sales Amount"));
+    byDay.set(day, current);
+  }
+  const points: DashboardTrendPoint[] = [];
+  for (let offset = -6; offset <= 0; offset += 1) {
+    const day = shiftIsoDate(date, offset);
+    points.push({ day, ...(byDay.get(day) ?? { gross: "0.00", net: "0.00" }) });
+  }
+  return points;
+}
+
 export async function readDayEndList(db: Pick<Client, "query">, scope: DayEndScope, filters: { from: string; to: string }) {
   const result = await db.query(
     `SELECT ${selectSql} FROM ${dayEndTable(scope.schemaName)}

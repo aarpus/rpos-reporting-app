@@ -142,11 +142,13 @@ schema names, and unknown columns cannot be supplied. All child arrays are
 required, even when empty. Optional `order.employee_name` and `payment.station_name`
 are text up to 100 characters. The request limit is 1 MB and 2,000 rows per child array.
 
-Post batches to `POST /api/pos/reporting/restaurant/batch` and shifts to
-`POST /api/pos/reporting/restaurant/shift` before relying on those codes. Each request is one
-object with `request_id`, `source_revision`, and `batch` or `shift`. A shift's
-`batch_code` must already exist for the store, so create the batch first. The order
-endpoint does not accept `batch` or `shift` objects.
+Post batches to `POST /api/pos/reporting/restaurant/batch`. A batch request is one
+object with `request_id`, `source_revision`, and `batch`. Post shift-end rows to
+`POST /api/pos/reporting/restaurant/shift`. A shift request is `{ request_id, shift }`
+and does not use `source_revision`. The signed store is stored as `store_id`. The
+upsert key is `shift_id`. A shift does not require a batch row. The order endpoint
+does not accept `batch` or `shift` objects. Order `batch_code` and `shift_code`
+remain text references only.
 
 Persist the source revision with the POS order; increment it for every correction.
 Do not generate a new revision on retry. Persist the exact snapshot with its

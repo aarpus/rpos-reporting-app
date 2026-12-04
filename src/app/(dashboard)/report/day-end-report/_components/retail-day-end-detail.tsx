@@ -14,6 +14,7 @@ import {
   type RetailDayEndLine,
   type RetailDayEndTax,
 } from "./retail-day-end-data";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import { formatShiftStamp, formatShiftTitle } from "../../shift-report/_components/retail-shift-data";
 import { sumDayEndPeriod } from "./sum-day-end-period";
 
@@ -680,9 +681,10 @@ export default function RetailDayEndDetail({ id }: { id: string }) {
 
   if (report.isSuccess && !batch) notFound();
   if (!batch || !detail) {
+    if (!report.error) return <ReportSkeleton />;
     return (
-      <div className="px-4 py-4 text-sm text-text-secondary sm:px-6">
-        {report.error ? report.error.message : "Loading batch."}
+      <div className="px-4 py-4 text-sm text-error-500 sm:px-6" role="alert">
+        {report.error.message}
       </div>
     );
   }

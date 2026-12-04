@@ -70,6 +70,12 @@ export type InvoiceReport = {
   tax: string;
   deposit: string;
   total: string;
+  po_id: string | null;
+  due_date: string | null;
+  ispaid: boolean | null;
+  vendorno: string | null;
+  amount: string | null;
+  qty: string | null;
   lines: InvoiceLine[];
   profit_lines: InvoiceProfitLine[];
   profit_totals: InvoiceProfitTotals;
@@ -104,6 +110,7 @@ export type InvoiceListFilters = {
 const bodyKeys = new Set([
   "invoiceid", "invoice_type", "invoice_datetime", "delivery_datetime", "invoice_no", "supplier_name",
   "supplier_invoice_no", "status", "employee_name", "discount", "shipping", "tax", "deposit", "total",
+  "po_id", "due_date", "ispaid", "vendorno", "amount", "qty",
   "lines", "profit_lines", "profit_totals", "cost_lines", "qty_lines", "log",
 ]);
 const lineKeys = ["product_item_no", "product_name", "supplier_item_no", "qty", "case_cost", "total"] as const;
@@ -139,10 +146,10 @@ function text(value: unknown, name: string, maxLength: number) {
   return value;
 }
 
-function headerAmount(value: unknown, name: string) {
+function headerAmount(value: unknown, name: string, wholeDigits = 12) {
   const raw = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim() : "";
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(raw);
-  if (!match || (match[3] && match[3].length > 2) || match[2].length > 12)
+  if (!match || (match[3] && match[3].length > 2) || match[2].length > wholeDigits)
     throw new ReportingError(`Invalid ${name}.`);
   const whole = match[2].replace(/^0+(?=\d)/, "");
   const cents = (match[3] ?? "").padEnd(2, "0");
@@ -172,6 +179,24 @@ function status(value: unknown): InvoiceStatus {
   throw new ReportingError("status must be Unpaid, Paid, or OP.");
 }
 
+function booleanValue(value: unknown, name: string) {
+  if (typeof value !== "boolean") throw new ReportingError(`Invalid ${name}.`);
+  return value;
+}
+
+function paymentFields(body: Record<string, unknown>, source: "request" | "store") {
+  const absent = (value: unknown) => value === undefined || value === null;
+  const optional = source === "store";
+  return {
+    po_id: absent(body.po_id) && optional ? null : text(body.po_id, "po_id", 100),
+    due_date: absent(body.due_date) && optional ? null : timestamp(body.due_date, "due_date"),
+    ispaid: absent(body.ispaid) && optional ? null : booleanValue(body.ispaid, "ispaid"),
+    vendorno: absent(body.vendorno) && optional ? null : text(body.vendorno, "vendorno", 100),
+    amount: absent(body.amount) && optional ? null : headerAmount(body.amount, "amount", 16),
+    qty: absent(body.qty) && optional ? null : headerAmount(body.qty, "qty", 16),
+  };
+}
+
 function rows<T extends string>(value: unknown, name: string, keys: readonly T[], read: (row: Record<string, unknown>, key: T, label: string) => string): Array<Record<T, string>> {
   if (!Array.isArray(value) || value.length > 200) throw new ReportingError(`${name} must be an array with at most 200 rows.`);
   return value.map((row, index) => {
@@ -195,40 +220,41 @@ function profitTotals(value: unknown): InvoiceProfitTotals {
   return Object.fromEntries(totalKeys.map((key) => [key, text(value[key], `profit_totals.${key}`, 40)])) as InvoiceProfitTotals;
 }
 
+function invoiceBody(body: Record<string, unknown>, source: "request" | "store"): InvoiceReport {
+  const employee = body.employee_name === undefined ? "" : body.employee_name;
+  if (typeof employee !== "string" || employee.includes("\u0000") || [...employee].length > 100)
+    throw new ReportingError("Invalid employee_name.");
+  return {
+    invoiceid: positiveBigint(body.invoiceid, "invoiceid"),
+    invoice_type: invoiceType(body.invoice_type),
+    invoice_datetime: timestamp(body.invoice_datetime, "invoice_datetime"),
+    delivery_datetime: timestamp(body.delivery_datetime, "delivery_datetime"),
+    invoice_no: text(body.invoice_no, "invoice_no", 50),
+    supplier_name: text(body.supplier_name, "supplier_name", 100),
+    supplier_invoice_no: text(body.supplier_invoice_no, "supplier_invoice_no", 50),
+    status: status(body.status),
+    employee_name: employee,
+    discount: headerAmount(body.discount, "discount"),
+    shipping: headerAmount(body.shipping, "shipping"),
+    tax: headerAmount(body.tax, "tax"),
+    deposit: headerAmount(body.deposit, "deposit"),
+    total: headerAmount(body.total, "total"),
+    ...paymentFields(body, source),
+    lines: rows(body.lines, "lines", lineKeys, (row, key, label) => key === "case_cost" || key === "total" ? lineMoney(row, key, label) : lineText(row, key, label)) as InvoiceLine[],
+    profit_lines: rows(body.profit_lines, "profit_lines", profitKeys, (row, key, label) => key === "product_no" || key === "product_name" || key === "supplier_item_no" || key === "inv_qty" ? lineText(row, key, label) : lineMoney(row, key, label)) as InvoiceProfitLine[],
+    profit_totals: profitTotals(body.profit_totals),
+    cost_lines: rows(body.cost_lines, "cost_lines", costKeys, (row, key, label) => key === "product_item_no" || key === "product_name" || key === "supplier_item_no" ? lineText(row, key, label) : lineMoney(row, key, label)) as InvoiceCostLine[],
+    qty_lines: rows(body.qty_lines, "qty_lines", qtyKeys, (row, key, label) => lineText(row, key, label)) as InvoiceQtyLine[],
+    log: rows(body.log, "log", logKeys, (row, key, label) => text(row[key], label, key === "log" ? 2000 : 40)) as InvoiceLogEntry[],
+  };
+}
+
 export function parseRetailInvoice(value: unknown): InvoiceSnapshot {
   if (Array.isArray(value) || !object(value) || !("request_id" in value) || !("invoice" in value) || Object.keys(value).some((key) => key !== "request_id" && key !== "invoice"))
     throw new ReportingError("Invalid invoice envelope.");
   if (!object(value.invoice) || Object.keys(value.invoice).some((key) => !bodyKeys.has(key)))
     throw new ReportingError("Invalid invoice.");
-  const body = value.invoice;
-  const employee = body.employee_name === undefined ? "" : body.employee_name;
-  if (typeof employee !== "string" || employee.includes("\u0000") || [...employee].length > 100)
-    throw new ReportingError("Invalid employee_name.");
-  return {
-    request_id: requestId(value),
-    invoice: {
-      invoiceid: positiveBigint(body.invoiceid, "invoiceid"),
-      invoice_type: invoiceType(body.invoice_type),
-      invoice_datetime: timestamp(body.invoice_datetime, "invoice_datetime"),
-      delivery_datetime: timestamp(body.delivery_datetime, "delivery_datetime"),
-      invoice_no: text(body.invoice_no, "invoice_no", 50),
-      supplier_name: text(body.supplier_name, "supplier_name", 100),
-      supplier_invoice_no: text(body.supplier_invoice_no, "supplier_invoice_no", 50),
-      status: status(body.status),
-      employee_name: employee,
-      discount: headerAmount(body.discount, "discount"),
-      shipping: headerAmount(body.shipping, "shipping"),
-      tax: headerAmount(body.tax, "tax"),
-      deposit: headerAmount(body.deposit, "deposit"),
-      total: headerAmount(body.total, "total"),
-      lines: rows(body.lines, "lines", lineKeys, (row, key, label) => key === "case_cost" || key === "total" ? lineMoney(row, key, label) : lineText(row, key, label)) as InvoiceLine[],
-      profit_lines: rows(body.profit_lines, "profit_lines", profitKeys, (row, key, label) => key === "product_no" || key === "product_name" || key === "supplier_item_no" || key === "inv_qty" ? lineText(row, key, label) : lineMoney(row, key, label)) as InvoiceProfitLine[],
-      profit_totals: profitTotals(body.profit_totals),
-      cost_lines: rows(body.cost_lines, "cost_lines", costKeys, (row, key, label) => key === "product_item_no" || key === "product_name" || key === "supplier_item_no" ? lineText(row, key, label) : lineMoney(row, key, label)) as InvoiceCostLine[],
-      qty_lines: rows(body.qty_lines, "qty_lines", qtyKeys, (row, key, label) => lineText(row, key, label)) as InvoiceQtyLine[],
-      log: rows(body.log, "log", logKeys, (row, key, label) => text(row[key], label, key === "log" ? 2000 : 40)) as InvoiceLogEntry[],
-    },
-  };
+  return { request_id: requestId(value), invoice: invoiceBody(value.invoice, "request") };
 }
 
 function storedTime(value: unknown, name: string) {
@@ -247,31 +273,34 @@ function parseJson(value: unknown, name: string) {
 }
 
 export function storedInvoice(record: Record<string, unknown>): InvoiceReport {
-  return parseRetailInvoice({
-    request_id: "stored",
-    invoice: {
-      invoiceid: String(record.invoiceid),
-      invoice_type: record.invoice_type,
-      invoice_datetime: storedTime(record.invoice_datetime, "invoice_datetime"),
-      delivery_datetime: storedTime(record.delivery_datetime, "delivery_datetime"),
-      invoice_no: record.invoice_no,
-      supplier_name: record.supplier_name,
-      supplier_invoice_no: record.supplier_invoice_no,
-      status: record.status,
-      employee_name: record.employee_name ?? "",
-      discount: String(record.discount),
-      shipping: String(record.shipping),
-      tax: String(record.tax),
-      deposit: String(record.deposit),
-      total: String(record.total),
-      lines: parseJson(record.lines, "lines"),
-      profit_lines: parseJson(record.profit_lines, "profit_lines"),
-      profit_totals: parseJson(record.profit_totals, "profit_totals"),
-      cost_lines: parseJson(record.cost_lines, "cost_lines"),
-      qty_lines: parseJson(record.qty_lines, "qty_lines"),
-      log: parseJson(record.log, "log"),
-    },
-  }).invoice;
+  return invoiceBody({
+    invoiceid: String(record.invoiceid),
+    invoice_type: record.invoice_type,
+    invoice_datetime: storedTime(record.invoice_datetime, "invoice_datetime"),
+    delivery_datetime: storedTime(record.delivery_datetime, "delivery_datetime"),
+    invoice_no: record.invoice_no,
+    supplier_name: record.supplier_name,
+    supplier_invoice_no: record.supplier_invoice_no,
+    status: record.status,
+    employee_name: record.employee_name ?? "",
+    discount: String(record.discount),
+    shipping: String(record.shipping),
+    tax: String(record.tax),
+    deposit: String(record.deposit),
+    total: String(record.total),
+    po_id: record.po_id ?? null,
+    due_date: record.due_date == null ? null : storedTime(record.due_date, "due_date"),
+    ispaid: record.ispaid ?? null,
+    vendorno: record.vendorno ?? null,
+    amount: record.amount == null ? null : String(record.amount),
+    qty: record.qty == null ? null : String(record.qty),
+    lines: parseJson(record.lines, "lines"),
+    profit_lines: parseJson(record.profit_lines, "profit_lines"),
+    profit_totals: parseJson(record.profit_totals, "profit_totals"),
+    cost_lines: parseJson(record.cost_lines, "cost_lines"),
+    qty_lines: parseJson(record.qty_lines, "qty_lines"),
+    log: parseJson(record.log, "log"),
+  }, "store");
 }
 
 export function formatInvoiceStamp(iso: string, timeZone: string) {
@@ -302,6 +331,7 @@ function invoiceValues(row: InvoiceReport) {
   return [
     row.invoiceid, row.invoice_type, row.invoice_datetime, row.delivery_datetime, row.invoice_no, row.supplier_name,
     row.supplier_invoice_no, row.status, row.employee_name, row.discount, row.shipping, row.tax, row.deposit, row.total,
+    row.po_id, row.due_date, row.ispaid, row.vendorno, row.amount, row.qty,
     JSON.stringify(row.lines), JSON.stringify(row.profit_lines), JSON.stringify(row.profit_totals),
     JSON.stringify(row.cost_lines), JSON.stringify(row.qty_lines), JSON.stringify(row.log),
   ];
@@ -333,7 +363,9 @@ async function inInvoiceTransaction<T>(db: Pick<Client, "query">, scope: Reporti
 
 const storedSelect = `"invoiceid"::text AS invoiceid, "invoice_type", "invoice_datetime", "delivery_datetime", "invoice_no",
   "supplier_name", "supplier_invoice_no", "status", "employee_name", "discount"::text AS discount, "shipping"::text AS shipping,
-  "tax"::text AS tax, "deposit"::text AS deposit, "total"::text AS total, "lines", "profit_lines", "profit_totals", "cost_lines", "qty_lines", "log"`;
+  "tax"::text AS tax, "deposit"::text AS deposit, "total"::text AS total,
+  "po_id", ("due_date" AT TIME ZONE 'UTC') AS due_date, "ispaid", "vendorno", "amount"::text AS amount, "qty"::text AS qty,
+  "lines", "profit_lines", "profit_totals", "cost_lines", "qty_lines", "log"`;
 
 export async function syncRetailInvoice(db: Pick<Client, "query">, scope: ReportingScope, snapshot: InvoiceSnapshot) {
   const invoice = snapshot.invoice;
@@ -353,7 +385,8 @@ export async function syncRetailInvoice(db: Pick<Client, "query">, scope: Report
           "invoice_datetime" = $3::timestamptz, "delivery_datetime" = $4::timestamptz, "invoice_no" = $5,
           "supplier_name" = $6, "supplier_invoice_no" = $7, "status" = $8, "employee_name" = $9,
           "discount" = $10::numeric, "shipping" = $11::numeric, "tax" = $12::numeric, "deposit" = $13::numeric, "total" = $14::numeric,
-          "lines" = $15::jsonb, "profit_lines" = $16::jsonb, "profit_totals" = $17::jsonb, "cost_lines" = $18::jsonb, "qty_lines" = $19::jsonb, "log" = $20::jsonb
+          "po_id" = $15, "due_date" = ($16::timestamptz AT TIME ZONE 'UTC'), "ispaid" = $17::boolean, "vendorno" = $18, "amount" = $19::numeric, "qty" = $20::numeric,
+          "lines" = $21::jsonb, "profit_lines" = $22::jsonb, "profit_totals" = $23::jsonb, "cost_lines" = $24::jsonb, "qty_lines" = $25::jsonb, "log" = $26::jsonb
          WHERE "invoiceid" = $1::bigint AND "invoice_type" = $2`,
         values,
       );
@@ -362,11 +395,13 @@ export async function syncRetailInvoice(db: Pick<Client, "query">, scope: Report
       await db.query(
         `INSERT INTO ${invoiceTable(scope.schemaName)} (
           "invoiceid", "invoice_type", "invoice_datetime", "delivery_datetime", "invoice_no", "supplier_name", "supplier_invoice_no",
-          "status", "employee_name", "discount", "shipping", "tax", "deposit", "total", "lines", "profit_lines", "profit_totals",
-          "cost_lines", "qty_lines", "log"
+          "status", "employee_name", "discount", "shipping", "tax", "deposit", "total",
+          "po_id", "due_date", "ispaid", "vendorno", "amount", "qty",
+          "lines", "profit_lines", "profit_totals", "cost_lines", "qty_lines", "log"
         ) VALUES (
           $1::bigint, $2, $3::timestamptz, $4::timestamptz, $5, $6, $7, $8, $9, $10::numeric, $11::numeric, $12::numeric, $13::numeric,
-          $14::numeric, $15::jsonb, $16::jsonb, $17::jsonb, $18::jsonb, $19::jsonb, $20::jsonb
+          $14::numeric, $15, ($16::timestamptz AT TIME ZONE 'UTC'), $17::boolean, $18, $19::numeric, $20::numeric,
+          $21::jsonb, $22::jsonb, $23::jsonb, $24::jsonb, $25::jsonb, $26::jsonb
         )`,
         values,
       );
@@ -478,4 +513,76 @@ export async function readInvoiceDetail(db: Pick<Client, "query">, scope: Invoic
   );
   if (!result.rowCount) throw new ReportingError("Invoice not found.", 404);
   return storedInvoice(result.rows[0] as Record<string, unknown>);
+}
+
+export type DashboardInvoice = {
+  id: string;
+  invoice: string;
+  supplier: string;
+  qty: string | null;
+  amount: string | null;
+};
+
+function shiftInvoiceDate(iso: string, days: number) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return iso;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  date.setUTCDate(date.getUTCDate() + days);
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function optionalAmount(value: unknown) {
+  if (value == null || value === "") return null;
+  return String(value);
+}
+
+export type DashboardReminder = {
+  id: string;
+  due: string | null;
+  supplier: string;
+  vendorno: string | null;
+  amount: string | null;
+};
+
+export async function readDashboardReminders(db: Pick<Client, "query">, scope: InvoiceScope): Promise<DashboardReminder[]> {
+  const result = await db.query(
+    `SELECT "id"::text AS id, ("due_date" AT TIME ZONE 'UTC') AS due_date, "supplier_name", "vendorno", "amount"::text AS amount
+     FROM ${invoiceTable(scope.schemaName)}
+     WHERE btrim("po_id") = '0'
+     ORDER BY "due_date" ASC NULLS LAST, "id" DESC`,
+  );
+  return result.rows.map((row) => {
+    const record = row as Record<string, unknown>;
+    return {
+      id: String(record.id),
+      due: record.due_date == null ? null : storedTime(record.due_date, "due_date"),
+      supplier: String(record.supplier_name),
+      vendorno: record.vendorno == null || record.vendorno === "" ? null : String(record.vendorno),
+      amount: optionalAmount(record.amount),
+    };
+  });
+}
+
+export async function readDashboardInvoices(db: Pick<Client, "query">, scope: InvoiceScope, date: string): Promise<DashboardInvoice[]> {
+  const from = shiftInvoiceDate(date, -6);
+  const result = await db.query(
+    `SELECT "id"::text AS id, "invoice_no", "supplier_name", "qty"::text AS qty, "amount"::text AS amount
+     FROM ${invoiceTable(scope.schemaName)}
+     WHERE ("invoice_datetime" AT TIME ZONE $1)::date BETWEEN $2::date AND $3::date
+     ORDER BY "invoice_datetime" DESC, "id" DESC`,
+    [scope.timezone, from, date],
+  );
+  return result.rows.map((row) => {
+    const record = row as Record<string, unknown>;
+    return {
+      id: String(record.id),
+      invoice: String(record.invoice_no),
+      supplier: String(record.supplier_name),
+      qty: optionalAmount(record.qty),
+      amount: optionalAmount(record.amount),
+    };
+  });
 }

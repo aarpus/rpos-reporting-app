@@ -16,6 +16,7 @@ import { cn } from "@/utils/cn";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { LuRotateCcw, LuUpload } from "react-icons/lu";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import {
   RetailPeriodSummary,
   type DayEndBatch,
@@ -375,7 +376,7 @@ export default function RetailWeekEndReport() {
             </p>
           </div>
         ) : report.isFetching ? (
-            <p className="text-sm text-text-secondary">Loading the report.</p>
+            <ReportSkeleton />
         ) : report.error ? (
           <div role="alert" className="text-sm text-error-500">
             {report.error.message}{" "}

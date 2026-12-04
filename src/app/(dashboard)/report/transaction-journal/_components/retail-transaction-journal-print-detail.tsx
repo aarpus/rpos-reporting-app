@@ -18,6 +18,7 @@ import { ArrowLeft } from "@tailgrids/icons";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { LuChevronLeft, LuChevronRight, LuPrinter } from "react-icons/lu";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import { formatShiftStamp } from "../../shift-report/_components/retail-shift-data";
 import {
   formatJournalPrintedAt,
@@ -458,11 +459,13 @@ export default function RetailTransactionJournalPrintDetail() {
                     colSpan={9}
                     className="px-6 py-10 text-center text-sm text-text-tertiary"
                   >
-                    {report.error
-                      ? report.error.message
-                      : report.isFetching
-                        ? "Loading transactions."
-                        : "No transaction detail found for the selected filters."}
+                    {report.isFetching ? (
+                      <ReportSkeleton compact />
+                    ) : report.error ? (
+                      report.error.message
+                    ) : (
+                      "No transaction detail found for the selected filters."
+                    )}
                   </td>
                 </tr>
               ) : (

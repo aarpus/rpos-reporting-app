@@ -1,301 +1,230 @@
 "use client";
 
+import { Breadcrumbs } from "@/components/tailgrids/core/breadcrumbs";
 import { Button } from "@/components/tailgrids/core/button";
-import { Card } from "@/components/tailgrids/core/card";
-import {
-  Select,
-  SelectContent,
-  SelectIndicator,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/tailgrids/core/select";
-import {
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRoot,
-  TableRow,
-} from "@/components/tailgrids/core/table";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/tailgrids/core/tooltip";
+import { useStore } from "@/components/store/store-provider";
+import { reportingQueryKey } from "@/lib/reporting/query-key";
 import { cn } from "@/utils/cn";
-import {
-  CalendarDate,
-  endOfMonth,
-  endOfWeek,
-  getLocalTimeZone,
-  startOfMonth,
-  startOfWeek,
-  today,
-} from "@internationalized/date";
-import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { LuEye, LuRotateCcw } from "react-icons/lu";
-import { CompactDatePicker, ReportCard } from "../../_components/report-ui";
+import { LuEye } from "react-icons/lu";
 import {
-  datePresets,
-  defaultPreset,
-  defaultStation,
-  parseDateKey,
-  shifts,
-  stations,
-  type DatePreset,
-  type Station,
-} from "./data";
+  RetailReportDateFilter,
+  type RetailAppliedDateFilter,
+} from "../../_components/retail-report-date-filter";
+import { ReportSkeleton } from "../../_components/report-skeleton";
+import {
+  RetailReportTable,
+  type RetailReportColumn,
+} from "../../_components/retail-report-table";
+import { formatShiftStamp, type RetailShiftStatus } from "./retail-shift-data";
 
-function rangeForPreset(preset: DatePreset) {
-  const currentDate = today(getLocalTimeZone());
-  if (preset === "today") {
-    return { from: currentDate, to: currentDate };
-  }
-  if (preset === "yesterday") {
-    const yesterday = currentDate.subtract({ days: 1 });
-    return { from: yesterday, to: yesterday };
-  }
-  if (preset === "this-week") {
-    return {
-      from: startOfWeek(currentDate, "en-GB"),
-      to: endOfWeek(currentDate, "en-GB"),
-    };
-  }
-  if (preset === "last-week") {
-    const lastWeek = currentDate.subtract({ weeks: 1 });
-    return {
-      from: startOfWeek(lastWeek, "en-GB"),
-      to: endOfWeek(lastWeek, "en-GB"),
-    };
-  }
-  if (preset === "this-month") {
-    return { from: startOfMonth(currentDate), to: endOfMonth(currentDate) };
-  }
-  return { from: currentDate, to: currentDate };
-}
-
-type FilterState = {
-  preset: DatePreset;
-  from: CalendarDate;
-  to: CalendarDate;
-  station: Station;
+type ShiftListRow = {
+  id: string;
+  shift_code: string | null;
+  shift_id: string;
+  station_name: string | null;
+  station_code: string | null;
+  batch_code: string;
+  shift_start: string | null;
+  shift_end: string | null;
+  status: RetailShiftStatus;
 };
 
-function createDefaultFilters(): FilterState {
+type ShiftListResponse = {
+  timezone: string;
+  rows: ShiftListRow[];
+};
+
+type DisplayRow = {
+  id: string;
+  startLabel: string;
+  endLabel: string;
+  terminal: string;
+  batch: string;
+  shift: string;
+  status: RetailShiftStatus;
+};
+
+function StatusBadge({ status }: { status: RetailShiftStatus }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium",
+        status === "Close"
+          ? "bg-badge-success-background text-badge-success-text"
+          : "bg-background-gray-secondary_alt_2 text-text-secondary",
+      )}
+    >
+      {status}
+    </span>
+  );
+}
+
+function ViewShiftButton({ row }: { row: DisplayRow }) {
+  const router = useRouter();
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          aria-label={`View shift ${row.shift}`}
+          iconOnly
+          size="xs"
+          appearance="outline"
+          onPress={() => router.push(`/report/shift-report/${row.id}`)}
+        >
+          <LuEye />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent className="block">
+        <p>View shift</p>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+const columns: RetailReportColumn<DisplayRow>[] = [
+  {
+    id: "start",
+    header: "Start Date/Time",
+    cell: (row) => row.startLabel,
+    cellClassName: "whitespace-nowrap",
+  },
+  {
+    id: "end",
+    header: "End Date/Time",
+    cell: (row) => row.endLabel,
+    cellClassName: "whitespace-nowrap",
+  },
+  {
+    id: "terminal",
+    header: "Terminal",
+    cell: (row) => row.terminal,
+    cellClassName: "font-medium whitespace-nowrap text-text-primary",
+  },
+  {
+    id: "batch",
+    header: "Batch#",
+    cell: (row) => row.batch,
+    cellClassName: "tabular-nums",
+  },
+  {
+    id: "shift",
+    header: "Shift#",
+    cell: (row) => row.shift,
+    cellClassName: "tabular-nums",
+  },
+  {
+    id: "status",
+    header: "Status",
+    cell: (row) => <StatusBadge status={row.status} />,
+  },
+  {
+    id: "action",
+    header: "Action",
+    cell: (row) => <ViewShiftButton row={row} />,
+  },
+];
+
+function dateRange(applied: RetailAppliedDateFilter) {
+  if (applied.kind === "single") {
+    const day = applied.date.toString();
+    return { from: day, to: day };
+  }
+  const ordered = applied.from.compare(applied.to) <= 0;
   return {
-    preset: defaultPreset,
-    ...rangeForPreset(defaultPreset),
-    station: defaultStation,
+    from: (ordered ? applied.from : applied.to).toString(),
+    to: (ordered ? applied.to : applied.from).toString(),
   };
 }
 
 export default function ShiftReportList() {
-  const [draft, setDraft] = useState<FilterState>(createDefaultFilters);
-  const [applied, setApplied] = useState<FilterState | null>(null);
+  const { selectedStore } = useStore();
+  const [applied, setApplied] = useState<RetailAppliedDateFilter | null>(null);
+  const range = useMemo(() => (applied ? dateRange(applied) : null), [applied]);
+  const storeCode = selectedStore?.storeCode ?? "";
+  const report = useQuery({
+    queryKey: reportingQueryKey(storeCode, { report: "restaurant-shift", ...range }),
+    enabled: Boolean(storeCode && range),
+    queryFn: async ({ signal }): Promise<ShiftListResponse> => {
+      const params = new URLSearchParams({
+        store_code: storeCode,
+        from: range?.from ?? "",
+        to: range?.to ?? "",
+      });
+      const response = await fetch(
+        `/api/reporting/restaurant/shift-end?${params}`,
+        { signal, cache: "no-store" },
+      );
+      const body = (await response.json()) as ShiftListResponse & { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Unable to load shifts.");
+      return body;
+    },
+  });
 
   const rows = useMemo(() => {
-    if (!applied) return [];
-    return shifts.filter((shift) => {
-      const date = parseDateKey(shift.dateKey);
-      const inRange =
-        date.compare(applied.from) >= 0 && date.compare(applied.to) <= 0;
-      const stationMatch =
-        applied.station === "All" || shift.station === applied.station;
-      return inRange && stationMatch;
-    });
-  }, [applied]);
+    const timezone = report.data?.timezone ?? selectedStore?.timezone ?? "UTC";
+    return (report.data?.rows ?? []).map((row) => ({
+      id: row.id,
+      startLabel: formatShiftStamp(row.shift_start, timezone),
+      endLabel: formatShiftStamp(row.shift_end, timezone),
+      terminal: row.station_name || row.station_code || "",
+      batch: row.batch_code,
+      shift: row.shift_code || row.shift_id,
+      status: row.status,
+    }));
+  }, [report.data, selectedStore?.timezone]);
 
-  function applyPreset(preset: DatePreset) {
-    if (preset === "custom") {
-      setDraft((current) => ({ ...current, preset }));
-      return;
-    }
-    const range = rangeForPreset(preset);
-    setDraft((current) => ({ ...current, preset, ...range }));
-  }
+  const emptyMessage = !applied
+    ? "Search a date to see shifts."
+    : "No shifts found for the selected date.";
 
   return (
-    <div className="mt-2 space-y-2 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:mt-3 sm:space-y-2.5 lg:px-4">
-      <div className="flex flex-col items-start gap-1.5 text-center">
-        <h1 className="text-lg text-start leading-6 font-semibold text-text-primary sm:text-xl">
-          Shift Report
+    <div className="min-h-full pb-6">
+      <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <h1 className="text-xl font-semibold text-text-primary sm:text-2xl">
+          Shift End Report
         </h1>
+        <Breadcrumbs
+          dividerType="slash"
+          items={[
+            { href: "/", label: "Dashboard" },
+            { href: "/report/shift-report", label: "Shift End Report" },
+          ]}
+        />
       </div>
 
-      <ReportCard title="Filters">
-        <div className="space-y-2 px-2 py-2 sm:px-2.5">
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
-            <div className="flex w-full flex-col gap-1 sm:w-40">
-              <span className="text-[11px] font-medium text-text-secondary">
-                Date filter
-              </span>
-              <Select
-                aria-label="Date filter"
-                value={draft.preset}
-                onChange={(value) => applyPreset(value as DatePreset)}
-              >
-                <SelectTrigger size="sm" className="h-8 py-1 text-xs">
-                  <SelectValue />
-                  <SelectIndicator />
-                </SelectTrigger>
-                <SelectContent>
-                  {datePresets.map((preset) => (
-                    <SelectItem
-                      key={preset.id}
-                      id={preset.id}
-                      textValue={preset.label}
-                    >
-                      {preset.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <CompactDatePicker
-              label="From date"
-              value={draft.from}
-              onChange={(value) => {
-                if (!value) return;
-                setDraft((current) => ({
-                  ...current,
-                  preset: "custom",
-                  from: value,
-                }));
-              }}
-            />
-            <CompactDatePicker
-              label="To date"
-              value={draft.to}
-              onChange={(value) => {
-                if (!value) return;
-                setDraft((current) => ({
-                  ...current,
-                  preset: "custom",
-                  to: value,
-                }));
-              }}
-            />
-          </div>
-
-          <div>
-            <p className="mb-1 text-[11px] font-medium text-text-secondary">
-              Station
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {stations.map((station) => {
-                const selected = draft.station === station;
-                return (
-                  <button
-                    key={station}
-                    type="button"
-                    onClick={() =>
-                      setDraft((current) => ({ ...current, station }))
-                    }
-                    className={cn(
-                      "rounded-lg border px-2.5 py-1 text-[11px] font-medium transition",
-                      selected
-                        ? "border-primary-500 bg-primary-500 text-white-100"
-                        : "border-card-border bg-card-surface-area text-text-secondary hover:border-primary-500 hover:text-text-primary",
-                    )}
-                  >
-                    {station}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Button
-              size="sm"
-              className="h-8 gap-1.5 px-3 py-1 text-xs"
-              onPress={() => setApplied(draft)}
-            >
-              Generate report
-            </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              appearance="outline"
-              className="h-8 gap-1.5 px-3 py-1 text-xs [&>svg]:size-3.5"
-              onPress={() => {
-                setDraft(createDefaultFilters());
-                setApplied(null);
-              }}
-            >
-              <LuRotateCcw />
-              Reset filter
+      <div className="space-y-4 px-3 sm:px-5">
+        <RetailReportDateFilter
+          onSearch={setApplied}
+          onReset={() => setApplied(null)}
+        />
+        {applied && report.error ? (
+          <div role="alert" className="text-sm text-error-500">
+            {report.error.message}{" "}
+            <Button size="xs" appearance="outline" onPress={() => void report.refetch()}>
+              Retry
             </Button>
           </div>
-        </div>
-      </ReportCard>
-
-      {applied && (
-        <Card className="overflow-hidden p-0">
-          {rows.length === 0 ? (
-            <p className="px-6 py-6 text-center text-sm text-text-tertiary">
-              No shifts found for the selected filters.
-            </p>
-          ) : (
-            <TableRoot className="w-full rounded-none border-none">
-              <TableHeader>
-                <TableRow className="[&_th]:border-t">
-                  <TableHead className="px-6 py-2.5 text-xs leading-4 font-semibold text-text-secondary">
-                    Shift #
-                  </TableHead>
-                  <TableHead className="px-6 py-2.5 text-xs leading-4 font-semibold whitespace-nowrap text-text-secondary">
-                    Shift date
-                  </TableHead>
-                  <TableHead className="px-6 py-2.5 text-xs leading-4 font-semibold text-text-secondary">
-                    Station
-                  </TableHead>
-                  <TableHead className="px-6 py-2.5 text-xs leading-4 font-semibold text-text-secondary">
-                    <div className="flex items-center justify-center">
-                      Action
-                    </div>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row) => (
-                  <TableRow key={row.id} className="[&_td]:border-none">
-                    <TableCell className="px-6 py-3.5 text-sm leading-5 font-medium whitespace-nowrap text-text-primary">
-                      {row.shiftNo}
-                    </TableCell>
-                    <TableCell className="px-6 py-3.5 text-sm leading-5 whitespace-nowrap text-text-secondary">
-                      {row.dateLabel}
-                    </TableCell>
-                    <TableCell className="px-6 py-3.5 text-sm leading-5 font-medium whitespace-nowrap text-text-primary">
-                      {row.station}
-                    </TableCell>
-                    <TableCell className="px-6 py-3.5">
-                      <div className="flex items-center justify-center">
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Link
-                              href={`/report/shift-report/${row.id}`}
-                              aria-label="View shift document reports"
-                              className="inline-flex size-8 items-center justify-center rounded-lg bg-badge-primary-background text-badge-primary-icon-color transition hover:bg-primary-100"
-                            >
-                              <LuEye className="size-4" />
-                            </Link>
-                          </TooltipTrigger>
-                          <TooltipContent className="block">
-                            <p>View shift document reports</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </TableRoot>
-          )}
-        </Card>
-      )}
+        ) : null}
+        {applied && report.isFetching && rows.length === 0 ? (
+          <ReportSkeleton />
+        ) : (
+          <RetailReportTable
+            columns={columns}
+            rows={applied ? rows : []}
+            rowKey={(row) => row.id}
+            recordLabel="shifts"
+            emptyMessage={emptyMessage}
+          />
+        )}
+      </div>
     </div>
   );
 }

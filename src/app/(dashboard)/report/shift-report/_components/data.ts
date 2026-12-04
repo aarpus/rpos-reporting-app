@@ -16,7 +16,7 @@ export const datePresets = [
 export type DatePreset = (typeof datePresets)[number]["id"];
 
 export const defaultPreset: DatePreset = "last-week";
-export const defaultStation: Station = "MS27";
+export const defaultStation: Station = "All";
 
 export type ShiftRow = {
   id: string;

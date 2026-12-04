@@ -20,7 +20,7 @@ export type RequestUser = {
 
 export function normalizeStoreCode(value: unknown) {
   if (typeof value !== "string") return null;
-  const normalized = value.trim().toUpperCase();
+  const normalized = value.trim();
   return normalized.length > 0 && normalized.length <= 64 ? normalized : null;
 }
 

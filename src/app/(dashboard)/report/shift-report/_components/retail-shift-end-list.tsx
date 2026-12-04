@@ -18,6 +18,7 @@ import {
   RetailReportDateFilter,
   type RetailAppliedDateFilter,
 } from "../../_components/retail-report-date-filter";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import {
   RetailReportTable,
   type RetailReportColumn,
@@ -155,11 +156,16 @@ export default function RetailShiftEndList() {
         from: range?.from ?? "",
         to: range?.to ?? "",
       });
-      const response = await fetch(`/api/reporting/retail/shift-end?${params}`, {
-        signal,
-        cache: "no-store",
-      });
-      const body = (await response.json()) as ShiftListResponse & { error?: string };
+      const response = await fetch(
+        `/api/reporting/retail/shift-end?${params}`,
+        {
+          signal,
+          cache: "no-store",
+        },
+      );
+      const body = (await response.json()) as ShiftListResponse & {
+        error?: string;
+      };
       if (!response.ok) throw new Error(body.error ?? "Unable to load shifts.");
       return body;
     },
@@ -180,9 +186,7 @@ export default function RetailShiftEndList() {
 
   const emptyMessage = !applied
     ? "Search a date to see shifts."
-    : report.isFetching
-      ? "Loading shifts."
-      : "No shifts found for the selected date.";
+    : "No shifts found for the selected date.";
 
   return (
     <div className="min-h-full pb-6">
@@ -207,18 +211,26 @@ export default function RetailShiftEndList() {
         {applied && report.error ? (
           <div role="alert" className="text-sm text-error-500">
             {report.error.message}{" "}
-            <Button size="xs" appearance="outline" onPress={() => void report.refetch()}>
+            <Button
+              size="xs"
+              appearance="outline"
+              onPress={() => void report.refetch()}
+            >
               Retry
             </Button>
           </div>
         ) : null}
-        <RetailReportTable
-          columns={columns}
-          rows={applied ? rows : []}
-          rowKey={(row) => row.id}
-          recordLabel="shifts"
-          emptyMessage={emptyMessage}
-        />
+        {applied && report.isFetching && rows.length === 0 ? (
+          <ReportSkeleton />
+        ) : (
+          <RetailReportTable
+            columns={columns}
+            rows={applied ? rows : []}
+            rowKey={(row) => row.id}
+            recordLabel="shifts"
+            emptyMessage={emptyMessage}
+          />
+        )}
       </div>
     </div>
   );

@@ -30,7 +30,7 @@ export function parseStoreInput(value: unknown):
   | { data?: never; error: string } {
   if (!value || typeof value !== "object") return { error: "Invalid request body." };
   const body = value as Record<string, unknown>;
-  const storeCode = typeof body.storeCode === "string" ? body.storeCode.trim().toUpperCase() : "";
+  const storeCode = typeof body.storeCode === "string" ? body.storeCode.trim() : "";
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const timezone = typeof body.timezone === "string" ? body.timezone.trim() : "";
   const storeType = body.storeType;

@@ -50,6 +50,7 @@ import {
   LuSearch,
   LuUndo2,
 } from "react-icons/lu";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import { CompactDatePicker, Meta } from "../../_components/report-ui";
 import {
   datePresets,
@@ -510,7 +511,7 @@ function StoreTransactions({ storeCode, timezone }: { storeCode: string; timezon
         )}
       </Card>
 
-      {hasAppliedFilters && report.isFetching && <p className="p-3 text-text-secondary">Loading transactions…</p>}
+      {hasAppliedFilters && report.isFetching && !report.data && <ReportSkeleton />}
       {hasAppliedFilters && report.error && <div role="alert" className="p-3 text-error-500">{report.error.message} <Button size="sm" onPress={() => void report.refetch()}>Retry</Button></div>}
       {hasAppliedFilters && report.data && !report.error && (
         <>
@@ -803,7 +804,7 @@ function StoreReceipt({ id, storeCode, timezone }: { id: string; storeCode: stri
     queryKey: reportingQueryKey(storeCode, { report: "transaction-detail", orderCode: id }),
     queryFn: ({ signal }) => fetchReport(new URLSearchParams({ store_code: storeCode, order_code: id }), signal),
   });
-  if (report.isPending) return <p className="p-6 text-text-secondary">Loading transaction…</p>;
+  if (report.isPending) return <ReportSkeleton />;
   if (report.error) return <div role="alert" className="p-6 text-error-500">{report.error.message} <Button onPress={() => void report.refetch()}>Retry</Button> <Link href="/report/transaction-detail">Transactions</Link></div>;
   if (!report.data?.detail) return <p className="p-6">Transaction not found.</p>;
   const detail = report.data.detail;

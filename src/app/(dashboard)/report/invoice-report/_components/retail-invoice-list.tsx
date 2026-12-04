@@ -34,6 +34,7 @@ import {
   RetailReportDateFilter,
   type RetailAppliedDateFilter,
 } from "../../_components/retail-report-date-filter";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import {
   RetailReportTable,
   type RetailReportColumn,
@@ -549,20 +550,22 @@ export default function RetailInvoiceList() {
           </div>
         ) : null}
 
-        <RetailReportTable
-          columns={columns}
-          rows={rows}
-          rowKey={(row) => row.id}
-          recordLabel="records"
-          minWidthClassName="min-w-[64rem]"
-          emptyMessage={
-            !applied
-              ? "Search a date to see invoices."
-              : report.isFetching
-                ? "Loading invoices."
+        {applied && report.isFetching && rows.length === 0 ? (
+          <ReportSkeleton />
+        ) : (
+          <RetailReportTable
+            columns={columns}
+            rows={rows}
+            rowKey={(row) => row.id}
+            recordLabel="records"
+            minWidthClassName="min-w-[64rem]"
+            emptyMessage={
+              !applied
+                ? "Search a date to see invoices."
                 : "No invoices found for the selected filters."
-          }
-        />
+            }
+          />
+        )}
       </div>
 
       <RetailInvoiceLogDialog

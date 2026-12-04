@@ -12,6 +12,7 @@ import {
   RetailReportDateFilter,
   type RetailAppliedDateFilter,
 } from "../../_components/retail-report-date-filter";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import {
   RetailReportTable,
   type RetailReportColumn,
@@ -186,20 +187,22 @@ export default function RetailCreditCardList() {
             </Button>
           </div>
         ) : null}
-        <RetailReportTable
-          columns={columns}
-          rows={rows}
-          rowKey={(row) => row.id}
-          recordLabel="records"
-          minWidthClassName="min-w-[52rem]"
-          emptyMessage={
-            !applied
-              ? "Search a date to see card transactions."
-              : report.isFetching
-                ? "Loading card transactions."
+        {applied && report.isFetching && rows.length === 0 ? (
+          <ReportSkeleton />
+        ) : (
+          <RetailReportTable
+            columns={columns}
+            rows={rows}
+            rowKey={(row) => row.id}
+            recordLabel="records"
+            minWidthClassName="min-w-[52rem]"
+            emptyMessage={
+              !applied
+                ? "Search a date to see card transactions."
                 : "No card transactions found for the selected date."
-          }
-        />
+            }
+          />
+        )}
       </div>
     </div>
   );

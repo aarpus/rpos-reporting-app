@@ -19,6 +19,7 @@ import {
   RetailReportDateFilter,
   type RetailAppliedDateFilter,
 } from "../../_components/retail-report-date-filter";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import {
   RetailReportTable,
   type RetailReportColumn,
@@ -538,6 +539,9 @@ export default function RetailTransactionJournalReport() {
               </div>
             </div>
 
+            {report.isFetching && rows.length === 0 ? (
+              <ReportSkeleton />
+            ) : (
             <RetailReportTable
               columns={columns}
               rows={rows}
@@ -545,11 +549,7 @@ export default function RetailTransactionJournalReport() {
               recordLabel="entries"
               minWidthClassName="min-w-[72rem]"
               pageSizeOverride={printAllRows ? Math.max(rows.length, 1) : null}
-              emptyMessage={
-                report.isFetching
-                  ? "Loading transactions."
-                  : "No transactions found for the selected filters."
-              }
+              emptyMessage="No transactions found for the selected filters."
               footerCell={
                 rows.length > 0
                   ? (column) => {
@@ -575,6 +575,7 @@ export default function RetailTransactionJournalReport() {
                   : undefined
               }
             />
+            )}
           </div>
         )}
       </div>

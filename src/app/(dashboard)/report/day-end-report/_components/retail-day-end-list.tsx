@@ -14,6 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { LuEye } from "react-icons/lu";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import {
   RetailReportDateFilter,
   type RetailAppliedDateFilter,
@@ -51,7 +52,7 @@ function StatusBadge({ status }: { status: DayEndStatus }) {
   return (
     <span
       className={cn(
-        "inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium",
+        "inline-flex rounded-full px-2 py-0.5 text-xs leading-4 font-semibold",
         status === "Close"
           ? "bg-badge-success-background text-badge-success-text"
           : "bg-background-gray-secondary_alt_2 text-text-secondary",
@@ -84,12 +85,15 @@ function ViewBatchButton({ row }: { row: DisplayRow }) {
   );
 }
 
+const listHead = "py-2 text-[13px] leading-5 font-medium";
+const listCell = "py-2 text-[13px] leading-5 text-text-primary";
+
 const columns: RetailReportColumn<DisplayRow>[] = [
-  { id: "batch", header: "#", cell: (row) => row.batch, cellClassName: "tabular-nums" },
-  { id: "start", header: "Batch Start Date/Time", cell: (row) => row.startLabel, cellClassName: "whitespace-nowrap" },
-  { id: "end", header: "Batch End Date/Time", cell: (row) => row.endLabel, cellClassName: "whitespace-nowrap" },
-  { id: "status", header: "Status", cell: (row) => <StatusBadge status={row.status} /> },
-  { id: "view", header: "View", cell: (row) => <ViewBatchButton row={row} /> },
+  { id: "batch", header: "#", cell: (row) => row.batch, headerClassName: listHead, cellClassName: cn(listCell, "tabular-nums") },
+  { id: "start", header: "Batch Start Date/Time", cell: (row) => row.startLabel, headerClassName: listHead, cellClassName: cn(listCell, "whitespace-nowrap") },
+  { id: "end", header: "Batch End Date/Time", cell: (row) => row.endLabel, headerClassName: listHead, cellClassName: cn(listCell, "whitespace-nowrap") },
+  { id: "status", header: "Status", cell: (row) => <StatusBadge status={row.status} />, headerClassName: listHead, cellClassName: listCell },
+  { id: "view", header: "View", cell: (row) => <ViewBatchButton row={row} />, headerClassName: listHead, cellClassName: listCell },
 ];
 
 function dateRange(applied: RetailAppliedDateFilter) {
@@ -138,14 +142,12 @@ export default function RetailDayEndList() {
 
   const emptyMessage = !applied
     ? "Search a date to see batches."
-    : report.isFetching
-      ? "Loading batches."
-      : "No batches found for the selected date.";
+    : "No batches found for the selected date.";
 
   return (
     <div className="min-h-full pb-6">
       <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <h1 className="text-xl font-semibold text-text-primary sm:text-2xl">Day-End Report</h1>
+        <h1 className="text-[22px] leading-7 font-semibold text-text-primary">Day-End Report</h1>
         <Breadcrumbs
           dividerType="slash"
           items={[
@@ -164,14 +166,18 @@ export default function RetailDayEndList() {
             </Button>
           </div>
         ) : null}
-        <RetailReportTable
-          columns={columns}
-          rows={applied ? rows : []}
-          rowKey={(row) => row.id}
-          recordLabel="batches"
-          minWidthClassName="min-w-[44rem]"
-          emptyMessage={emptyMessage}
-        />
+        {applied && report.isFetching && rows.length === 0 ? (
+          <ReportSkeleton />
+        ) : (
+          <RetailReportTable
+            columns={columns}
+            rows={applied ? rows : []}
+            rowKey={(row) => row.id}
+            recordLabel="batches"
+            minWidthClassName="min-w-[44rem]"
+            emptyMessage={emptyMessage}
+          />
+        )}
       </div>
     </div>
   );

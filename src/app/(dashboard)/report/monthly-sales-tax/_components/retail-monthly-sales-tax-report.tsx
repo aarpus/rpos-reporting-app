@@ -4,11 +4,15 @@ import { Breadcrumbs } from "@/components/tailgrids/core/breadcrumbs";
 import { Button } from "@/components/tailgrids/core/button";
 import { useStore } from "@/components/store/store-provider";
 import { reportingQueryKey } from "@/lib/reporting/query-key";
-import { sumMonthlySalesTaxRows, type MonthlySalesTaxRow } from "@/lib/reporting/retail-monthly-sales-tax";
+import {
+  sumMonthlySalesTaxRows,
+  type MonthlySalesTaxRow,
+} from "@/lib/reporting/retail-monthly-sales-tax";
 import { cn } from "@/utils/cn";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { LuUpload } from "react-icons/lu";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import { RetailMonthYearFilter } from "../../_components/retail-month-year-filter";
 
 const printStyles = `
@@ -92,16 +96,23 @@ export default function RetailMonthlySalesTaxReport() {
   const [printedAt, setPrintedAt] = useState("");
   const storeCode = selectedStore?.storeCode ?? "";
   const report = useQuery({
-    queryKey: reportingQueryKey(storeCode, { report: "monthly-sales-tax", month: appliedMonthId }),
+    queryKey: reportingQueryKey(storeCode, {
+      report: "monthly-sales-tax",
+      month: appliedMonthId,
+    }),
     enabled: Boolean(storeCode && appliedMonthId),
     queryFn: async ({ signal }): Promise<MonthlySalesTaxResponse> => {
       const params = new URLSearchParams({
         store_code: storeCode,
         month: appliedMonthId ?? "",
       });
-      const response = await fetch(`/api/reporting/retail/monthly-sales-tax?${params}`, { signal, cache: "no-store" });
+      const response = await fetch(
+        `/api/reporting/retail/monthly-sales-tax?${params}`,
+        { signal, cache: "no-store" },
+      );
       const body = (await response.json()) as MonthlySalesTaxResponse;
-      if (!response.ok) throw new Error(body.error ?? "Unable to load monthly sales and tax.");
+      if (!response.ok)
+        throw new Error(body.error ?? "Unable to load monthly sales and tax.");
       return body;
     },
   });
@@ -119,7 +130,7 @@ export default function RetailMonthlySalesTaxReport() {
       columns,
       rows: [
         ...rows,
-        { cells: ["Total", ...sumMonthlySalesTaxRows(rows)], emphasize: true },
+        { cells: ["Total", ...sumMonthlySalesTaxRows(rows, columns)], emphasize: true },
       ],
     };
   }, [report.data]);
@@ -168,16 +179,24 @@ export default function RetailMonthlySalesTaxReport() {
             </p>
           </div>
         ) : report.error ? (
-          <div role="alert" className="rounded-lg border border-dashed border-card-border bg-card-surface-area px-5 py-10 text-center">
-            <p className="text-sm font-medium text-error-500">{report.error.message}</p>
-            <Button size="xs" appearance="outline" className="mt-3" onPress={() => void report.refetch()}>
+          <div
+            role="alert"
+            className="rounded-lg border border-dashed border-card-border bg-card-surface-area px-5 py-10 text-center"
+          >
+            <p className="text-sm font-medium text-error-500">
+              {report.error.message}
+            </p>
+            <Button
+              size="xs"
+              appearance="outline"
+              className="mt-3"
+              onPress={() => void report.refetch()}
+            >
               Retry
             </Button>
           </div>
         ) : report.isFetching && !grid ? (
-          <div className="rounded-lg border border-dashed border-card-border bg-card-surface-area px-5 py-10 text-center">
-            <p className="text-sm font-medium text-text-secondary">Loading monthly sales and tax.</p>
-          </div>
+          <ReportSkeleton />
         ) : !grid ? (
           <div className="rounded-lg border border-dashed border-card-border bg-card-surface-area px-5 py-10 text-center">
             <p className="text-sm font-medium text-text-secondary">

@@ -216,35 +216,31 @@ CREATE TABLE __SCHEMA__.tbl_rpt_batch (
 CREATE INDEX tbl_rpt_batch_store_code_idx ON __SCHEMA__.tbl_rpt_batch(store_code);
 
 CREATE TABLE __SCHEMA__.tbl_rpt_shift (
-    report_shift_id bigserial PRIMARY KEY,
-    shiftid bigint,
-    shift_code varchar(100) NOT NULL,
+    id bigserial PRIMARY KEY,
+    store_id varchar(64) NOT NULL,
+    shift_id bigint NOT NULL,
+    shift_code varchar(100),
+    station_code varchar(50),
+    station_name varchar(100),
+    business_date date NOT NULL,
     batchid bigint,
     batch_code varchar(100) NOT NULL,
-    shiftstart timestamptz(6),
-    shiftend timestamptz(6),
-    shiftnumber bigint,
-    employeeid bigint,
-    isopen smallint NOT NULL DEFAULT 1,
-    stationid bigint,
-    station_code varchar(100),
-    employeeuserid varchar(20),
-    store_code varchar(64) NOT NULL,
-    shiftopenbal numeric(18,2) NOT NULL DEFAULT 0,
-    shiftclosebal numeric(18,2) NOT NULL DEFAULT 0,
-    stationclosebal numeric(18,2) NOT NULL DEFAULT 0,
-    is_delete boolean NOT NULL DEFAULT false,
-    is_login boolean NOT NULL DEFAULT true,
-    login_station_code varchar(50),
-    source_revision bigint NOT NULL CHECK (source_revision > 0),
-    snapshot_hash varchar(64) NOT NULL,
-    rpt_created_on timestamptz(6) NOT NULL DEFAULT now(),
-    rpt_updated_on timestamptz(6) NOT NULL DEFAULT now(),
-    UNIQUE (store_code, shift_code),
-    FOREIGN KEY (store_code) REFERENCES __SCHEMA__.reporting_stores(store_code) ON DELETE RESTRICT,
-    FOREIGN KEY (store_code, batch_code) REFERENCES __SCHEMA__.tbl_rpt_batch(store_code, batch_code) ON DELETE RESTRICT
+    shift_start timestamptz(6),
+    shift_end timestamptz(6),
+    status varchar(10) NOT NULL,
+    summary jsonb NOT NULL DEFAULT '{}'::jsonb,
+    department_sales jsonb NOT NULL DEFAULT '[]'::jsonb,
+    cash_audit jsonb NOT NULL DEFAULT '[]'::jsonb,
+    card_payments jsonb NOT NULL DEFAULT '[]'::jsonb,
+    return_void_trans jsonb NOT NULL DEFAULT '[]'::jsonb,
+    discounts jsonb NOT NULL DEFAULT '[]'::jsonb,
+    void_items jsonb NOT NULL DEFAULT '[]'::jsonb,
+    created_at timestamptz(6) NOT NULL DEFAULT now(),
+    UNIQUE (store_id, shift_id),
+    CHECK (status IN ('Open', 'Close')),
+    FOREIGN KEY (store_id) REFERENCES __SCHEMA__.reporting_stores(store_code) ON DELETE RESTRICT
 );
-CREATE INDEX tbl_rpt_shift_store_code_idx ON __SCHEMA__.tbl_rpt_shift(store_code);
+CREATE INDEX tbl_rpt_shift_business_date_idx ON __SCHEMA__.tbl_rpt_shift(business_date);
 
 CREATE TABLE __SCHEMA__.sync_requests (
     store_code varchar(64) NOT NULL REFERENCES __SCHEMA__.reporting_stores(store_code),

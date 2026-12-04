@@ -2,6 +2,7 @@
 
 import { useStore } from "@/components/store/store-provider";
 import { Suspense } from "react";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import RetailInvoiceQtyVariance from "./retail-invoice-qty-variance";
 
 export function InvoiceQtyVarianceEntry() {
@@ -15,11 +16,7 @@ export function InvoiceQtyVarianceEntry() {
   }
   return (
     <Suspense
-      fallback={
-        <div className="px-4 py-6 text-sm text-text-secondary sm:px-6">
-          Loading quantity variance report…
-        </div>
-      }
+      fallback={<ReportSkeleton />}
     >
       <RetailInvoiceQtyVariance />
     </Suspense>

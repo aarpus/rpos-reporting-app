@@ -85,7 +85,7 @@ export function parseStoreCodes(value: unknown):
     return { error: "storeCodes must be an array with no more than 10,000 entries." };
   }
 
-  const parsed = storeCodes.map((code) => typeof code === "string" ? code.trim().toUpperCase() : "");
+  const parsed = storeCodes.map((code) => typeof code === "string" ? code.trim() : "");
   if (parsed.some((code) => !code || code.length > 64)) {
     return { error: "Every store code must be a non-empty string with no more than 64 characters." };
   }

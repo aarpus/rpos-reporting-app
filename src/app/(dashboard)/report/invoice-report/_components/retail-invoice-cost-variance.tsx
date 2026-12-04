@@ -7,6 +7,7 @@ import { ArrowLeft } from "@tailgrids/icons";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { LuUpload } from "react-icons/lu";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import { invoiceReportListHref } from "./retail-invoice-data";
 import { toCostDetail, useInvoiceDetail } from "./retail-invoice-query";
 
@@ -110,9 +111,7 @@ export default function RetailInvoiceCostVariance() {
           <ArrowLeft />
           Back
         </Button>
-        <div className="rounded-lg border border-dashed border-card-border bg-card-surface-area px-5 py-10 text-center">
-          <p className="text-sm font-medium text-text-secondary">Loading invoice.</p>
-        </div>
+        <ReportSkeleton />
       </div>
     );
   }

@@ -1,0 +1,19 @@
+{
+  "name": "AcutePOS Reporting",
+  "version": "1.0.0",
+  "description": "AcutePOS reporting API documentation for signed POS event and reporting snapshot endpoints",
+  "title": "AcutePOS Reporting API",
+  "url": "https://rpos-reporting-app.webacc.workers.dev",
+  "sampleUrl": "https://rpos-reporting-app.webacc.workers.dev",
+  "input": "src/app/api",
+  "output": "public/apidoc",
+  "template": {
+    "withCompare": true,
+    "withGenerator": true
+  },
+  "order": [
+    "POS events",
+    "POS restaurant",
+    "POS retail"
+  ]
+}

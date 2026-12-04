@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from "@/components/tailgrids/core/dialog";
 import { cn } from "@/utils/cn";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import { type RetailInvoiceRow } from "./retail-invoice-data";
 import { useInvoiceDetail } from "./retail-invoice-query";
 
@@ -77,11 +78,13 @@ export default function RetailInvoiceLogDialog({
                           colSpan={2}
                           className="px-3 py-8 text-center text-sm text-text-tertiary"
                         >
-                          {report.isFetching
-                            ? "Loading invoice log."
-                            : report.error
-                              ? report.error.message
-                              : "No invoice log entries found."}
+                          {report.isFetching ? (
+                            <ReportSkeleton compact />
+                          ) : report.error ? (
+                            report.error.message
+                          ) : (
+                            "No invoice log entries found."
+                          )}
                         </td>
                       </tr>
                     )}

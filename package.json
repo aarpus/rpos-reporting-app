@@ -31,7 +31,8 @@
     "reporting:import-public": "node scripts/import-public-reporting.mjs",
     "test:reporting": "node --import ./scripts/register-sql-text.mjs --test --test-isolation=none tests/reporting.test.mjs tests/transaction-reporting.test.mjs",
     "reporting:stores": "node scripts/reporting-stores.mjs",
-    "reporting:install": "node scripts/install-reporting.mjs"
+    "reporting:install": "node scripts/install-reporting.mjs",
+    "docs:api": "apidoc -i src/app/api -o public/apidoc"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
@@ -74,6 +75,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
+    "apidoc": "^1.2.0",
     "eslint": "^9",
     "eslint-config-next": "16.3.4",
     "prisma": "^7.10.0",

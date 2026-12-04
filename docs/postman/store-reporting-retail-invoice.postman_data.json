@@ -1,72 +1,298 @@
 [
-  {
-    "request_id": "example-retail-invoice-2",
-    "invoice": {
-      "invoiceid": "2",
-      "invoice_type": "OP",
-      "invoice_datetime": "2025-07-02T10:15:00Z",
-      "delivery_datetime": "2025-07-02T10:15:00Z",
-      "invoice_no": "123",
-      "supplier_name": "Tobbaco",
-      "supplier_invoice_no": "TB-900221",
-      "status": "Unpaid",
-      "employee_name": "Acute User",
-      "discount": "5.00",
-      "shipping": "0.00",
-      "tax": "8.10",
-      "deposit": "0.00",
-      "total": "143.00",
-      "lines": [
-        { "product_item_no": "5947", "product_name": "Salt Nic E-Juice", "supplier_item_no": "5947", "qty": "1U", "case_cost": "10.00", "total": "10.00" }
-      ],
-      "profit_lines": [
-        { "product_no": "5947", "product_name": "Salt Nic E-Juice", "supplier_item_no": "5947", "inv_qty": "1U", "cost": "10.00", "unit_cost": "10.00", "ext_cost": "10.00", "unit_retail": "19.99", "case_retail": "19.99", "ext_retail": "19.99", "profit_amount": "9.99", "profit_percent": "49.97" }
-      ],
-      "profit_totals": { "ext_cost": "$10.00", "ext_retail": "$19.99", "profit_amount": "$9.99", "profit_percent": "49.97%" },
-      "cost_lines": [
-        { "product_item_no": "5947", "product_name": "Salt Nic E-Juice", "supplier_item_no": "5947", "new_cost": "9.995", "previous_cost": "10.00", "difference_amount": "-0.01", "difference_percent": "-0.05", "average_cost": "9.9975", "retail_price": "19.99" }
-      ],
-      "qty_lines": [
-        { "product_item_no": "5947", "product_name": "Salt Nic E-Juice", "supplier_item_no": "5947", "ordered_qty": "0U", "received_qty": "1U", "difference": "-1U", "stock_in_hand": "1U" }
-      ],
-      "log": [
-        { "date": "2025-07-02 10:15:00", "log": "[Final Invoice] InvoiceNo: TB-900221" }
-      ]
-    }
-  },
-  {
-    "request_id": "example-retail-invoice-4",
-    "invoice": {
-      "invoiceid": "4",
-      "invoice_type": "RC",
-      "invoice_datetime": "2025-07-04T14:05:00Z",
-      "delivery_datetime": "2025-07-04T14:05:00Z",
-      "invoice_no": "INV040725",
-      "supplier_name": "H.T. Hackney",
-      "supplier_invoice_no": "HT-784590",
-      "status": "Paid",
-      "employee_name": "Acute User",
-      "discount": "0.00",
-      "shipping": "0.00",
-      "tax": "0.60",
-      "deposit": "0.00",
-      "total": "10.00",
-      "lines": [
-        { "product_item_no": "8015", "product_name": "Salt Nic Crunch", "supplier_item_no": "1234", "qty": "1U", "case_cost": "10.00", "total": "10.00" }
-      ],
-      "profit_lines": [
-        { "product_no": "8015", "product_name": "Salt Nic Crunch", "supplier_item_no": "1234", "inv_qty": "1U", "cost": "10.00", "unit_cost": "10.00", "ext_cost": "10.00", "unit_retail": "19.99", "case_retail": "19.99", "ext_retail": "19.99", "profit_amount": "9.99", "profit_percent": "49.97" }
-      ],
-      "profit_totals": { "ext_cost": "$10.00", "ext_retail": "$19.99", "profit_amount": "$9.99", "profit_percent": "49.97%" },
-      "cost_lines": [
-        { "product_item_no": "8015", "product_name": "Salt Nic Crunch", "supplier_item_no": "1234", "new_cost": "9.995", "previous_cost": "10.00", "difference_amount": "-0.01", "difference_percent": "-0.05", "average_cost": "9.9975", "retail_price": "19.99" }
-      ],
-      "qty_lines": [
-        { "product_item_no": "8015", "product_name": "Salt Nic Crunch", "supplier_item_no": "1234", "ordered_qty": "1U", "received_qty": "1U", "difference": "0U", "stock_in_hand": "1U" }
-      ],
-      "log": [
-        { "date": "2025-07-04 14:05:00", "log": "[Final Invoice] InvoiceNo: HT-784590" }
-      ]
-    }
+  
+{
+  "request_id": "example-retail-invoice-101",
+  "invoice": {
+    "invoiceid": "101",
+    "invoice_type": "OP",
+    "invoice_datetime": "2026-10-27T09:15:00Z",
+    "delivery_datetime": "2026-10-27T11:30:00Z",
+    "invoice_no": "INV-101",
+    "supplier_name": "Tobbaco",
+    "supplier_invoice_no": "TB-900301",
+    "status": "Unpaid",
+    "employee_name": "Acute User",
+    "discount": "5.00",
+    "shipping": "10.00",
+    "tax": "9.00",
+    "deposit": "0.00",
+    "total": "164.00",
+    "po_id": "PO-101",
+    "due_date": "2026-11-26T00:00:00Z",
+    "ispaid": false,
+    "vendorno": "V-TOB",
+    "amount": "164.00",
+    "qty": "13.00",
+    "lines": [
+      {"product_item_no":"5947","product_name":"Salt Nic E-Juice","supplier_item_no":"5947","qty":"5U","case_cost":"10.00","total":"50.00"},
+      {"product_item_no":"8015","product_name":"Salt Nic Crunch","supplier_item_no":"8015","qty":"4U","case_cost":"12.00","total":"48.00"},
+      {"product_item_no":"7726","product_name":"Adalya Hookah Tobacco 250g","supplier_item_no":"7726","qty":"3U","case_cost":"15.00","total":"45.00"},
+      {"product_item_no":"7730","product_name":"Hookah Ceramic Bowl","supplier_item_no":"7730","qty":"1U","case_cost":"7.00","total":"7.00"}
+    ],
+    "profit_lines": [
+      {"product_no":"5947","product_name":"Salt Nic E-Juice","supplier_item_no":"5947","inv_qty":"5U","cost":"10.00","unit_cost":"10.00","ext_cost":"50.00","unit_retail":"19.99","case_retail":"19.99","ext_retail":"99.95","profit_amount":"49.95","profit_percent":"49.97"},
+      {"product_no":"8015","product_name":"Salt Nic Crunch","supplier_item_no":"8015","inv_qty":"4U","cost":"12.00","unit_cost":"12.00","ext_cost":"48.00","unit_retail":"24.99","case_retail":"24.99","ext_retail":"99.96","profit_amount":"51.96","profit_percent":"51.98"},
+      {"product_no":"7726","product_name":"Adalya Hookah Tobacco 250g","supplier_item_no":"7726","inv_qty":"3U","cost":"15.00","unit_cost":"15.00","ext_cost":"45.00","unit_retail":"29.99","case_retail":"29.99","ext_retail":"89.97","profit_amount":"44.97","profit_percent":"49.98"},
+      {"product_no":"7730","product_name":"Hookah Ceramic Bowl","supplier_item_no":"7730","inv_qty":"1U","cost":"7.00","unit_cost":"7.00","ext_cost":"7.00","unit_retail":"14.99","case_retail":"14.99","ext_retail":"14.99","profit_amount":"7.99","profit_percent":"53.30"}
+    ],
+    "profit_totals": {
+      "ext_cost": "$150.00",
+      "ext_retail": "$304.87",
+      "profit_amount": "$154.87",
+      "profit_percent": "50.80%"
+    },
+    "cost_lines": [
+      {"product_item_no":"5947","product_name":"Salt Nic E-Juice","supplier_item_no":"5947","new_cost":"10.00","previous_cost":"10.50","difference_amount":"-0.50","difference_percent":"-4.76","average_cost":"10.25","retail_price":"19.99"},
+      {"product_item_no":"8015","product_name":"Salt Nic Crunch","supplier_item_no":"8015","new_cost":"12.00","previous_cost":"11.50","difference_amount":"0.50","difference_percent":"4.35","average_cost":"11.75","retail_price":"24.99"},
+      {"product_item_no":"7726","product_name":"Adalya Hookah Tobacco 250g","supplier_item_no":"7726","new_cost":"15.00","previous_cost":"15.00","difference_amount":"0.00","difference_percent":"0.00","average_cost":"15.00","retail_price":"29.99"},
+      {"product_item_no":"7730","product_name":"Hookah Ceramic Bowl","supplier_item_no":"7730","new_cost":"7.00","previous_cost":"7.50","difference_amount":"-0.50","difference_percent":"-6.67","average_cost":"7.25","retail_price":"14.99"}
+    ],
+    "qty_lines": [
+      {"product_item_no":"5947","product_name":"Salt Nic E-Juice","supplier_item_no":"5947","ordered_qty":"5U","received_qty":"5U","difference":"0U","stock_in_hand":"25U"},
+      {"product_item_no":"8015","product_name":"Salt Nic Crunch","supplier_item_no":"8015","ordered_qty":"4U","received_qty":"4U","difference":"0U","stock_in_hand":"18U"},
+      {"product_item_no":"7726","product_name":"Adalya Hookah Tobacco 250g","supplier_item_no":"7726","ordered_qty":"3U","received_qty":"3U","difference":"0U","stock_in_hand":"12U"},
+      {"product_item_no":"7730","product_name":"Hookah Ceramic Bowl","supplier_item_no":"7730","ordered_qty":"1U","received_qty":"1U","difference":"0U","stock_in_hand":"8U"}
+    ],
+    "log": [
+      {"date":"2026-10-27 09:15:00","log":"[Invoice Created] InvoiceNo: TB-900301"},
+      {"date":"2026-10-27 11:30:00","log":"[Final Invoice] InvoiceNo: TB-900301"}
+    ]
   }
+},
+
+{
+  "request_id": "example-retail-invoice-102",
+  "invoice": {
+    "invoiceid": "102",
+    "invoice_type": "RC",
+    "invoice_datetime": "2026-10-28T10:00:00Z",
+    "delivery_datetime": "2026-10-28T12:00:00Z",
+    "invoice_no": "INV-102",
+    "supplier_name": "H.T. Hackney",
+    "supplier_invoice_no": "HT-784601",
+    "status": "Paid",
+    "employee_name": "John",
+    "discount": "10.00",
+    "shipping": "0.00",
+    "tax": "12.00",
+    "deposit": "0.00",
+    "total": "202.00",
+    "po_id": "PO-102",
+    "due_date": "2026-11-27T00:00:00Z",
+    "ispaid": true,
+    "vendorno": "V-HT",
+    "amount": "202.00",
+    "qty": "14.00",
+    "lines": [
+      {"product_item_no":"8101","product_name":"Premium Red Wine 750ml","supplier_item_no":"HT-8101","qty":"4U","case_cost":"20.00","total":"80.00"},
+      {"product_item_no":"8102","product_name":"Craft Beer 6 Pack","supplier_item_no":"HT-8102","qty":"6U","case_cost":"10.00","total":"60.00"},
+      {"product_item_no":"8103","product_name":"Imported Whiskey Miniature","supplier_item_no":"HT-8103","qty":"4U","case_cost":"15.00","total":"60.00"}
+    ],
+    "profit_lines": [
+      {"product_no":"8101","product_name":"Premium Red Wine 750ml","supplier_item_no":"HT-8101","inv_qty":"4U","cost":"20.00","unit_cost":"20.00","ext_cost":"80.00","unit_retail":"39.99","case_retail":"39.99","ext_retail":"159.96","profit_amount":"79.96","profit_percent":"49.99"},
+      {"product_no":"8102","product_name":"Craft Beer 6 Pack","supplier_item_no":"HT-8102","inv_qty":"6U","cost":"10.00","unit_cost":"10.00","ext_cost":"60.00","unit_retail":"19.99","case_retail":"19.99","ext_retail":"119.94","profit_amount":"59.94","profit_percent":"49.97"},
+      {"product_no":"8103","product_name":"Imported Whiskey Miniature","supplier_item_no":"HT-8103","inv_qty":"4U","cost":"15.00","unit_cost":"15.00","ext_cost":"60.00","unit_retail":"24.99","case_retail":"24.99","ext_retail":"99.96","profit_amount":"39.96","profit_percent":"39.98"}
+    ],
+    "profit_totals": {
+      "ext_cost": "$200.00",
+      "ext_retail": "$379.86",
+      "profit_amount": "$179.86",
+      "profit_percent": "47.35%"
+    },
+    "cost_lines": [
+      {"product_item_no":"8101","product_name":"Premium Red Wine 750ml","supplier_item_no":"HT-8101","new_cost":"20.00","previous_cost":"21.00","difference_amount":"-1.00","difference_percent":"-4.76","average_cost":"20.50","retail_price":"39.99"},
+      {"product_item_no":"8102","product_name":"Craft Beer 6 Pack","supplier_item_no":"HT-8102","new_cost":"10.00","previous_cost":"10.00","difference_amount":"0.00","difference_percent":"0.00","average_cost":"10.00","retail_price":"19.99"},
+      {"product_item_no":"8103","product_name":"Imported Whiskey Miniature","supplier_item_no":"HT-8103","new_cost":"15.00","previous_cost":"14.00","difference_amount":"1.00","difference_percent":"7.14","average_cost":"14.50","retail_price":"24.99"}
+    ],
+    "qty_lines": [
+      {"product_item_no":"8101","product_name":"Premium Red Wine 750ml","supplier_item_no":"HT-8101","ordered_qty":"4U","received_qty":"4U","difference":"0U","stock_in_hand":"16U"},
+      {"product_item_no":"8102","product_name":"Craft Beer 6 Pack","supplier_item_no":"HT-8102","ordered_qty":"6U","received_qty":"6U","difference":"0U","stock_in_hand":"30U"},
+      {"product_item_no":"8103","product_name":"Imported Whiskey Miniature","supplier_item_no":"HT-8103","ordered_qty":"4U","received_qty":"4U","difference":"0U","stock_in_hand":"14U"}
+    ],
+    "log": [
+      {"date":"2026-10-28 10:00:00","log":"[Invoice Created] InvoiceNo: HT-784601"},
+      {"date":"2026-10-28 12:00:00","log":"[Final Invoice] InvoiceNo: HT-784601"},
+      {"date":"2026-10-28 12:15:00","log":"[Payment Completed] InvoiceNo: HT-784601"}
+    ]
+  }
+},
+
+{
+  "request_id": "example-retail-invoice-103",
+  "invoice": {
+    "invoiceid": "103",
+    "invoice_type": "RC",
+    "invoice_datetime": "2026-10-29T08:30:00Z",
+    "delivery_datetime": "2026-10-29T11:00:00Z",
+    "invoice_no": "INV-103",
+    "supplier_name": "Tobbaco",
+    "supplier_invoice_no": "TB-900302",
+    "status": "Unpaid",
+    "employee_name": "Emma",
+    "discount": "0.00",
+    "shipping": "15.00",
+    "tax": "9.00",
+    "deposit": "0.00",
+    "total": "174.00",
+    "po_id": "PO-103",
+    "due_date": "2026-11-28T00:00:00Z",
+    "ispaid": false,
+    "vendorno": "V-TOB",
+    "amount": "174.00",
+    "qty": "10.00",
+    "lines": [
+      {"product_item_no":"8201","product_name":"Premium Hookah Tobacco Mint","supplier_item_no":"TB-8201","qty":"5U","case_cost":"12.00","total":"60.00"},
+      {"product_item_no":"8202","product_name":"Rechargeable Vape Battery","supplier_item_no":"TB-8202","qty":"3U","case_cost":"20.00","total":"60.00"},
+      {"product_item_no":"8203","product_name":"Replacement Coils Pack","supplier_item_no":"TB-8203","qty":"2U","case_cost":"15.00","total":"30.00"}
+    ],
+    "profit_lines": [
+      {"product_no":"8201","product_name":"Premium Hookah Tobacco Mint","supplier_item_no":"TB-8201","inv_qty":"5U","cost":"12.00","unit_cost":"12.00","ext_cost":"60.00","unit_retail":"20.00","case_retail":"20.00","ext_retail":"100.00","profit_amount":"40.00","profit_percent":"40.00"},
+      {"product_no":"8202","product_name":"Rechargeable Vape Battery","supplier_item_no":"TB-8202","inv_qty":"3U","cost":"20.00","unit_cost":"20.00","ext_cost":"60.00","unit_retail":"35.00","case_retail":"35.00","ext_retail":"105.00","profit_amount":"45.00","profit_percent":"42.86"},
+      {"product_no":"8203","product_name":"Replacement Coils Pack","supplier_item_no":"TB-8203","inv_qty":"2U","cost":"15.00","unit_cost":"15.00","ext_cost":"30.00","unit_retail":"25.00","case_retail":"25.00","ext_retail":"50.00","profit_amount":"20.00","profit_percent":"40.00"}
+    ],
+    "profit_totals": {
+      "ext_cost": "$150.00",
+      "ext_retail": "$255.00",
+      "profit_amount": "$105.00",
+      "profit_percent": "41.18%"
+    },
+    "cost_lines": [
+      {"product_item_no":"8201","product_name":"Premium Hookah Tobacco Mint","supplier_item_no":"TB-8201","new_cost":"12.00","previous_cost":"12.50","difference_amount":"-0.50","difference_percent":"-4.00","average_cost":"12.25","retail_price":"20.00"},
+      {"product_item_no":"8202","product_name":"Rechargeable Vape Battery","supplier_item_no":"TB-8202","new_cost":"20.00","previous_cost":"19.00","difference_amount":"1.00","difference_percent":"5.26","average_cost":"19.50","retail_price":"35.00"},
+      {"product_item_no":"8203","product_name":"Replacement Coils Pack","supplier_item_no":"TB-8203","new_cost":"15.00","previous_cost":"15.00","difference_amount":"0.00","difference_percent":"0.00","average_cost":"15.00","retail_price":"25.00"}
+    ],
+    "qty_lines": [
+      {"product_item_no":"8201","product_name":"Premium Hookah Tobacco Mint","supplier_item_no":"TB-8201","ordered_qty":"6U","received_qty":"5U","difference":"1U","stock_in_hand":"20U"},
+      {"product_item_no":"8202","product_name":"Rechargeable Vape Battery","supplier_item_no":"TB-8202","ordered_qty":"4U","received_qty":"3U","difference":"1U","stock_in_hand":"12U"},
+      {"product_item_no":"8203","product_name":"Replacement Coils Pack","supplier_item_no":"TB-8203","ordered_qty":"2U","received_qty":"2U","difference":"0U","stock_in_hand":"18U"}
+    ],
+    "log": [
+      {"date":"2026-10-29 08:30:00","log":"[Invoice Created] InvoiceNo: TB-900302"},
+      {"date":"2026-10-29 11:00:00","log":"[Partial Quantity Received] InvoiceNo: TB-900302"},
+      {"date":"2026-10-29 11:10:00","log":"[Final Invoice] InvoiceNo: TB-900302"}
+    ]
+  }
+},
+
+{
+  "request_id": "example-retail-invoice-104",
+  "invoice": {
+    "invoiceid": "104",
+    "invoice_type": "RC",
+    "invoice_datetime": "2026-10-30T09:00:00Z",
+    "delivery_datetime": "2026-10-30T12:00:00Z",
+    "invoice_no": "INV-104",
+    "supplier_name": "H.T. Hackney",
+    "supplier_invoice_no": "HT-784602",
+    "status": "Paid",
+    "employee_name": "Michael",
+    "discount": "20.00",
+    "shipping": "5.00",
+    "tax": "15.00",
+    "deposit": "0.00",
+    "total": "250.00",
+    "po_id": "PO-104",
+    "due_date": "2026-11-29T00:00:00Z",
+    "ispaid": true,
+    "vendorno": "V-HT",
+    "amount": "250.00",
+    "qty": "26.00",
+    "lines": [
+      {"product_item_no":"8301","product_name":"Premium Beer 6 Pack","supplier_item_no":"HT-8301","qty":"10U","case_cost":"8.00","total":"80.00"},
+      {"product_item_no":"8302","product_name":"Red Wine Cabernet 750ml","supplier_item_no":"HT-8302","qty":"5U","case_cost":"20.00","total":"100.00"},
+      {"product_item_no":"8303","product_name":"Craft Lager Bottle","supplier_item_no":"HT-8303","qty":"10U","case_cost":"5.00","total":"50.00"},
+      {"product_item_no":"8304","product_name":"Premium Whiskey 750ml","supplier_item_no":"HT-8304","qty":"1U","case_cost":"20.00","total":"20.00"}
+    ],
+    "profit_lines": [
+      {"product_no":"8301","product_name":"Premium Beer 6 Pack","supplier_item_no":"HT-8301","inv_qty":"10U","cost":"8.00","unit_cost":"8.00","ext_cost":"80.00","unit_retail":"15.00","case_retail":"15.00","ext_retail":"150.00","profit_amount":"70.00","profit_percent":"46.67"},
+      {"product_no":"8302","product_name":"Red Wine Cabernet 750ml","supplier_item_no":"HT-8302","inv_qty":"5U","cost":"20.00","unit_cost":"20.00","ext_cost":"100.00","unit_retail":"35.00","case_retail":"35.00","ext_retail":"175.00","profit_amount":"75.00","profit_percent":"42.86"},
+      {"product_no":"8303","product_name":"Craft Lager Bottle","supplier_item_no":"HT-8303","inv_qty":"10U","cost":"5.00","unit_cost":"5.00","ext_cost":"50.00","unit_retail":"10.00","case_retail":"10.00","ext_retail":"100.00","profit_amount":"50.00","profit_percent":"50.00"},
+      {"product_no":"8304","product_name":"Premium Whiskey 750ml","supplier_item_no":"HT-8304","inv_qty":"1U","cost":"20.00","unit_cost":"20.00","ext_cost":"20.00","unit_retail":"40.00","case_retail":"40.00","ext_retail":"40.00","profit_amount":"20.00","profit_percent":"50.00"}
+    ],
+    "profit_totals": {
+      "ext_cost": "$250.00",
+      "ext_retail": "$465.00",
+      "profit_amount": "$215.00",
+      "profit_percent": "46.24%"
+    },
+    "cost_lines": [
+      {"product_item_no":"8301","product_name":"Premium Beer 6 Pack","supplier_item_no":"HT-8301","new_cost":"8.00","previous_cost":"8.50","difference_amount":"-0.50","difference_percent":"-5.88","average_cost":"8.25","retail_price":"15.00"},
+      {"product_item_no":"8302","product_name":"Red Wine Cabernet 750ml","supplier_item_no":"HT-8302","new_cost":"20.00","previous_cost":"19.00","difference_amount":"1.00","difference_percent":"5.26","average_cost":"19.50","retail_price":"35.00"},
+      {"product_item_no":"8303","product_name":"Craft Lager Bottle","supplier_item_no":"HT-8303","new_cost":"5.00","previous_cost":"5.00","difference_amount":"0.00","difference_percent":"0.00","average_cost":"5.00","retail_price":"10.00"},
+      {"product_item_no":"8304","product_name":"Premium Whiskey 750ml","supplier_item_no":"HT-8304","new_cost":"20.00","previous_cost":"21.00","difference_amount":"-1.00","difference_percent":"-4.76","average_cost":"20.50","retail_price":"40.00"}
+    ],
+    "qty_lines": [
+      {"product_item_no":"8301","product_name":"Premium Beer 6 Pack","supplier_item_no":"HT-8301","ordered_qty":"10U","received_qty":"10U","difference":"0U","stock_in_hand":"40U"},
+      {"product_item_no":"8302","product_name":"Red Wine Cabernet 750ml","supplier_item_no":"HT-8302","ordered_qty":"5U","received_qty":"5U","difference":"0U","stock_in_hand":"20U"},
+      {"product_item_no":"8303","product_name":"Craft Lager Bottle","supplier_item_no":"HT-8303","ordered_qty":"10U","received_qty":"10U","difference":"0U","stock_in_hand":"50U"},
+      {"product_item_no":"8304","product_name":"Premium Whiskey 750ml","supplier_item_no":"HT-8304","ordered_qty":"1U","received_qty":"1U","difference":"0U","stock_in_hand":"10U"}
+    ],
+    "log": [
+      {"date":"2026-10-30 09:00:00","log":"[Invoice Created] InvoiceNo: HT-784602"},
+      {"date":"2026-10-30 12:00:00","log":"[Final Invoice] InvoiceNo: HT-784602"},
+      {"date":"2026-10-30 12:30:00","log":"[Payment Completed] InvoiceNo: HT-784602"}
+    ]
+  }
+},
+
+{
+  "request_id": "example-retail-invoice-105",
+  "invoice": {
+    "invoiceid": "105",
+    "invoice_type": "OP",
+    "invoice_datetime": "2026-10-31T10:00:00Z",
+    "delivery_datetime": "2026-10-31T14:00:00Z",
+    "invoice_no": "INV-105",
+    "supplier_name": "Tobbaco",
+    "supplier_invoice_no": "TB-900303",
+    "status": "Unpaid",
+    "employee_name": "Sophia",
+    "discount": "10.00",
+    "shipping": "10.00",
+    "tax": "12.00",
+    "deposit": "0.00",
+    "total": "212.00",
+    "po_id": "PO-105",
+    "due_date": "2026-11-30T00:00:00Z",
+    "ispaid": false,
+    "vendorno": "V-TOB",
+    "amount": "212.00",
+    "qty": "13.00",
+    "lines": [
+      {"product_item_no":"8401","product_name":"Premium Vape Battery","supplier_item_no":"TB-8401","qty":"4U","case_cost":"20.00","total":"80.00"},
+      {"product_item_no":"8402","product_name":"Replacement Vape Pods","supplier_item_no":"TB-8402","qty":"5U","case_cost":"10.00","total":"50.00"},
+      {"product_item_no":"8403","product_name":"Premium Hookah Tobacco 250g","supplier_item_no":"TB-8403","qty":"2U","case_cost":"25.00","total":"50.00"},
+      {"product_item_no":"8404","product_name":"Hookah Charcoal Pack","supplier_item_no":"TB-8404","qty":"2U","case_cost":"10.00","total":"20.00"}
+    ],
+    "profit_lines": [
+      {"product_no":"8401","product_name":"Premium Vape Battery","supplier_item_no":"TB-8401","inv_qty":"4U","cost":"20.00","unit_cost":"20.00","ext_cost":"80.00","unit_retail":"30.00","case_retail":"30.00","ext_retail":"120.00","profit_amount":"40.00","profit_percent":"33.33"},
+      {"product_no":"8402","product_name":"Replacement Vape Pods","supplier_item_no":"TB-8402","inv_qty":"5U","cost":"10.00","unit_cost":"10.00","ext_cost":"50.00","unit_retail":"20.00","case_retail":"20.00","ext_retail":"100.00","profit_amount":"50.00","profit_percent":"50.00"},
+      {"product_no":"8403","product_name":"Premium Hookah Tobacco 250g","supplier_item_no":"TB-8403","inv_qty":"2U","cost":"25.00","unit_cost":"25.00","ext_cost":"50.00","unit_retail":"45.00","case_retail":"45.00","ext_retail":"90.00","profit_amount":"40.00","profit_percent":"44.44"},
+      {"product_no":"8404","product_name":"Hookah Charcoal Pack","supplier_item_no":"TB-8404","inv_qty":"2U","cost":"10.00","unit_cost":"10.00","ext_cost":"20.00","unit_retail":"15.00","case_retail":"15.00","ext_retail":"30.00","profit_amount":"10.00","profit_percent":"33.33"}
+    ],
+    "profit_totals": {
+      "ext_cost": "$200.00",
+      "ext_retail": "$340.00",
+      "profit_amount": "$140.00",
+      "profit_percent": "41.18%"
+    },
+    "cost_lines": [
+      {"product_item_no":"8401","product_name":"Premium Vape Battery","supplier_item_no":"TB-8401","new_cost":"20.00","previous_cost":"21.00","difference_amount":"-1.00","difference_percent":"-4.76","average_cost":"20.50","retail_price":"30.00"},
+      {"product_item_no":"8402","product_name":"Replacement Vape Pods","supplier_item_no":"TB-8402","new_cost":"10.00","previous_cost":"10.50","difference_amount":"-0.50","difference_percent":"-4.76","average_cost":"10.25","retail_price":"20.00"},
+      {"product_item_no":"8403","product_name":"Premium Hookah Tobacco 250g","supplier_item_no":"TB-8403","new_cost":"25.00","previous_cost":"24.00","difference_amount":"1.00","difference_percent":"4.17","average_cost":"24.50","retail_price":"45.00"},
+      {"product_item_no":"8404","product_name":"Hookah Charcoal Pack","supplier_item_no":"TB-8404","new_cost":"10.00","previous_cost":"10.00","difference_amount":"0.00","difference_percent":"0.00","average_cost":"10.00","retail_price":"15.00"}
+    ],
+    "qty_lines": [
+      {"product_item_no":"8401","product_name":"Premium Vape Battery","supplier_item_no":"TB-8401","ordered_qty":"4U","received_qty":"4U","difference":"0U","stock_in_hand":"20U"},
+      {"product_item_no":"8402","product_name":"Replacement Vape Pods","supplier_item_no":"TB-8402","ordered_qty":"5U","received_qty":"5U","difference":"0U","stock_in_hand":"25U"},
+      {"product_item_no":"8403","product_name":"Premium Hookah Tobacco 250g","supplier_item_no":"TB-8403","ordered_qty":"2U","received_qty":"2U","difference":"0U","stock_in_hand":"10U"},
+      {"product_item_no":"8404","product_name":"Hookah Charcoal Pack","supplier_item_no":"TB-8404","ordered_qty":"2U","received_qty":"2U","difference":"0U","stock_in_hand":"15U"}
+    ],
+    "log": [
+      {"date":"2026-10-31 10:00:00","log":"[Invoice Created] InvoiceNo: TB-900303"},
+      {"date":"2026-10-31 14:00:00","log":"[Final Invoice] InvoiceNo: TB-900303"}
+    ]
+  }
+}
+
 ]

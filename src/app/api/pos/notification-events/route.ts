@@ -8,6 +8,129 @@ export const runtime = "nodejs";
 
 type CredentialRow = { encrypted_secret: string; iv: string };
 
+/**
+ * @apiDefine PosAuth Signed POS request
+ * Sign the exact raw JSON body. The canonical text is four lines separated by a newline: normalized store code, key id, epoch-second timestamp, and the exact body. `X-POS-Signature` is base64 HMAC-SHA256 of that text. Decode the credential secret from base64 before HMAC. The signature below is a placeholder. Generate a fresh timestamp and signature for every request.
+ *
+ * @apiHeader {String} X-Store-Code Normalized store code.
+ * @apiHeader {String} X-POS-Key-Id Active key id, at most 80 characters.
+ * @apiHeader {String} X-POS-Timestamp Epoch seconds, within 300 seconds of the server.
+ * @apiHeader {String} X-POS-Signature Base64 HMAC-SHA256 of the canonical text.
+ *
+ * @apiHeaderExample {json} Headers
+ * {
+ *   "X-Store-Code": "EXAMPLE",
+ *   "X-POS-Key-Id": "pos-a1b2c3d4e5f6",
+ *   "X-POS-Timestamp": "1763020800",
+ *   "X-POS-Signature": "cGxhY2Vob2xkZXItbm90LWEtcmVhbC1zaWduYXR1cmU"
+ * }
+ */
+
+/**
+ * @api {post} /api/pos/notification-events Submit notification event
+ * @apiName PostPosNotificationEvent
+ * @apiGroup POS events
+ * @apiVersion 1.0.0
+ * @apiPermission pos
+ * @apiUse PosAuth
+ * @apiDescription Accepts one event for an active store and credential. The raw body must be at most 32,000 characters. A new event returns 202. The same store and `eventId` returns 200 and does not notify again. An optional body `storeCode` must match `X-Store-Code`. Notification headers use `Missing authentication headers` and `Invalid signature` for those failures. The examples show one body per event type.
+ *
+ * @apiBody {String} eventId Trimmed id, at most 160 characters.
+ * @apiBody {String="SHIFT_END","DAY_END","LOW_STOCK","VOID_REFUND"} type Event type.
+ * @apiBody {String} occurredAt Date that can be parsed.
+ * @apiBody {Object} data Type-specific fields.
+ * @apiBody {String} [storeCode] Optional. Must match the signed store header.
+ *
+ * @apiParamExample {json} SHIFT_END
+ * {
+ *   "eventId": "shift-end-201",
+ *   "type": "SHIFT_END",
+ *   "occurredAt": "2026-10-27T10:12:28Z",
+ *   "storeCode": "EXAMPLE",
+ *   "data": {
+ *     "shiftId": "201",
+ *     "shiftNumber": "2",
+ *     "endedAt": "2026-10-27T10:12:28Z"
+ *   }
+ * }
+ *
+ * @apiParamExample {json} DAY_END
+ * {
+ *   "eventId": "day-end-2026-10-27",
+ *   "type": "DAY_END",
+ *   "occurredAt": "2026-10-27T23:05:00Z",
+ *   "data": {
+ *     "businessDate": "2026-10-27",
+ *     "reportId": "report-5",
+ *     "closedAt": "2026-10-27T23:05:00Z"
+ *   }
+ * }
+ *
+ * @apiParamExample {json} LOW_STOCK
+ * {
+ *   "eventId": "low-stock-sku-100",
+ *   "type": "LOW_STOCK",
+ *   "occurredAt": "2026-10-27T15:00:00Z",
+ *   "data": {
+ *     "productId": "product-100",
+ *     "sku": "SKU-100",
+ *     "productName": "Example item",
+ *     "currentQuantity": 2,
+ *     "threshold": 5
+ *   }
+ * }
+ *
+ * @apiParamExample {json} VOID_REFUND
+ * {
+ *   "eventId": "void-txn-301",
+ *   "type": "VOID_REFUND",
+ *   "occurredAt": "2026-10-27T16:00:00Z",
+ *   "data": {
+ *     "transactionId": "301",
+ *     "action": "VOID",
+ *     "amount": 21.19,
+ *     "currency": "USD",
+ *     "performedAt": "2026-10-27T16:00:00Z"
+ *   }
+ * }
+ *
+ * @apiSuccessExample {json} 202 Accepted
+ * HTTP/1.1 202 Accepted
+ * {
+ *   "status": "accepted",
+ *   "eventId": "day-end-2026-10-27",
+ *   "recipients": 1,
+ *   "push": {
+ *     "delivered": 1,
+ *     "failed": 0
+ *   }
+ * }
+ *
+ * @apiSuccessExample {json} 200 Duplicate
+ * HTTP/1.1 200 OK
+ * {
+ *   "status": "duplicate",
+ *   "eventId": "day-end-2026-10-27"
+ * }
+ *
+ * @apiErrorExample {json} 401
+ * HTTP/1.1 401 Unauthorized
+ * {
+ *   "error": "Invalid signature"
+ * }
+ *
+ * @apiErrorExample {json} 400
+ * HTTP/1.1 400 Bad Request
+ * {
+ *   "error": "Invalid event payload"
+ * }
+ *
+ * @apiErrorExample {json} 413
+ * HTTP/1.1 413 Payload Too Large
+ * {
+ *   "error": "Payload too large"
+ * }
+ */
 export async function POST(request: Request) {
   const storeCode = normalizeStoreCode(request.headers.get("x-store-code"));
   const keyId = request.headers.get("x-pos-key-id")?.trim();

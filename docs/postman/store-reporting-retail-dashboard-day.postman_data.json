@@ -1,0 +1,59 @@
+[
+  {
+    "request_id": "example-retail-dashboard-day-2026-10-29",
+    "dashboard_day": {
+      "batch_id": "301",
+      "business_date": "2026-10-29",
+      "totaltransactions": "86",
+      "grosssale": "2140.50",
+      "netsale": "1988.25",
+      "voiditems": "2",
+      "discardtransactions": "1",
+      "holdtransactions": "3",
+      "holdsale": "45.00",
+      "pendingpo": "4",
+      "openinvoices": "2",
+      "totalinventorycase": "120",
+      "totalinventoryunit": "20864",
+      "inventoryvalue": "18640.75"
+    }
+  },
+  {
+    "request_id": "example-retail-dashboard-day-2026-10-30",
+    "dashboard_day": {
+      "batch_id": "302",
+      "business_date": "2026-10-30",
+      "totaltransactions": "91",
+      "grosssale": "2288.00",
+      "netsale": "2142.10",
+      "voiditems": "0",
+      "discardtransactions": "2",
+      "holdtransactions": "1",
+      "holdsale": "18.75",
+      "pendingpo": "5",
+      "openinvoices": "3",
+      "totalinventorycase": "119",
+      "totalinventoryunit": "20820",
+      "inventoryvalue": "18590.00"
+    }
+  },
+  {
+    "request_id": "example-retail-dashboard-day-2026-10-31",
+    "dashboard_day": {
+      "batch_id": "303",
+      "business_date": "2026-10-31",
+      "totaltransactions": "94",
+      "grosssale": "2410.00",
+      "netsale": "2264.40",
+      "voiditems": "1",
+      "discardtransactions": "0",
+      "holdtransactions": "2",
+      "holdsale": "36.50",
+      "pendingpo": "3",
+      "openinvoices": "1",
+      "totalinventorycase": "118",
+      "totalinventoryunit": "20790",
+      "inventoryvalue": "18510.20"
+    }
+  }
+]

@@ -66,9 +66,14 @@ CREATE TABLE IF NOT EXISTS __SCHEMA__.tbl_rpt_shift (
     FOREIGN KEY (store_code, batch_code) REFERENCES __SCHEMA__.tbl_rpt_batch(store_code, batch_code) ON DELETE RESTRICT
 );
 $stmt2$, '__SCHEMA__', quote_ident(target_schema));
-    EXECUTE replace($stmt3$
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = target_schema AND table_name = 'tbl_rpt_shift' AND column_name = 'store_code'
+    ) THEN
+      EXECUTE replace($stmt3$
 CREATE INDEX IF NOT EXISTS tbl_rpt_shift_store_code_idx ON __SCHEMA__.tbl_rpt_shift(store_code);
 $stmt3$, '__SCHEMA__', quote_ident(target_schema));
+    END IF;
     EXECUTE replace($stmt4$
 CREATE TABLE IF NOT EXISTS __SCHEMA__.sync_master_requests (
     store_code varchar(64) NOT NULL REFERENCES __SCHEMA__.reporting_stores(store_code),

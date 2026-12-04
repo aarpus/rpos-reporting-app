@@ -211,6 +211,87 @@ function formatDay(value: DateValue) {
   );
 }
 
+export function RetailSingleDateField({
+  value,
+  onChange,
+  isOpen,
+  onOpenChange,
+  buttonClassName,
+  placeholder = "Single Date",
+}: {
+  value: CalendarDate | null;
+  onChange: (value: CalendarDate | null) => void;
+  isOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  buttonClassName?: string;
+  placeholder?: string;
+}) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const [calendarPanel, setCalendarPanel] = useState<CalendarPanel>("days");
+  const open = isOpen ?? internalOpen;
+
+  function setOpen(next: boolean) {
+    if (isOpen === undefined) setInternalOpen(next);
+    onOpenChange?.(next);
+    if (!next) setCalendarPanel("days");
+  }
+
+  return (
+    <DatePicker
+      aria-label="Single date"
+      className="w-auto"
+      value={value}
+      onChange={onChange}
+      isOpen={open}
+      onOpenChange={setOpen}
+    >
+      <DatePickerGroup className="w-fit">
+        <AriaButton
+          className={cn(
+            fieldClass,
+            "w-44",
+            buttonClassName,
+            value
+              ? "border-primary-500 text-text-primary"
+              : "border-card-border text-text-tertiary",
+          )}
+        >
+          {value ? formatDay(value) : placeholder}
+        </AriaButton>
+      </DatePickerGroup>
+      <DatePickerPopover className="z-50">
+        <Calendar
+          aria-label="Single date"
+          className="w-fit rounded-2xl p-3"
+        >
+          <CalendarHeader className="mb-2">
+            <NavButton slot="previous" className="size-8" />
+            <MonthYearControls
+              panel={calendarPanel}
+              onPanelChange={setCalendarPanel}
+            />
+            <NavButton slot="next" className="size-8" />
+          </CalendarHeader>
+          {calendarPanel === "months" ? (
+            <MonthPicker onDone={() => setCalendarPanel("days")} />
+          ) : calendarPanel === "years" ? (
+            <YearPicker onDone={() => setCalendarPanel("days")} />
+          ) : (
+            <CalendarGrid>
+              <CalendarGridHeader className="pb-1 text-[0.65rem]" />
+              <CalendarGridBody>
+                {(date) => (
+                  <CalendarCell date={date} className="size-8 text-xs sm:size-8" />
+                )}
+              </CalendarGridBody>
+            </CalendarGrid>
+          )}
+        </Calendar>
+      </DatePickerPopover>
+    </DatePicker>
+  );
+}
+
 export function RetailReportDateFilter({
   onSearch,
   onReset,
@@ -234,7 +315,6 @@ export function RetailReportDateFilter({
       : null,
   );
   const [singleOpen, setSingleOpen] = useState(false);
-  const [calendarPanel, setCalendarPanel] = useState<CalendarPanel>("days");
   const [filterKey, setFilterKey] = useState(0);
 
   const canSearch = singleDate !== null || range !== null;
@@ -258,7 +338,6 @@ export function RetailReportDateFilter({
     setSingleDate(null);
     setRange(null);
     setSingleOpen(false);
-    setCalendarPanel("days");
     setFilterKey((value) => value + 1);
     onReset();
   }
@@ -271,63 +350,12 @@ export function RetailReportDateFilter({
             <span className="text-sm font-normal text-text-secondary">
               Single Date:
             </span>
-            <DatePicker
-              aria-label="Single date"
-              className="w-auto"
+            <RetailSingleDateField
               value={singleDate}
               onChange={chooseSingle}
               isOpen={singleOpen}
-              onOpenChange={(open) => {
-                setSingleOpen(open);
-                if (!open) setCalendarPanel("days");
-              }}
-            >
-              <DatePickerGroup className="w-fit">
-                <AriaButton
-                  className={cn(
-                    fieldClass,
-                    "w-44",
-                    singleDate
-                      ? "border-primary-500 text-text-primary"
-                      : "border-card-border text-text-tertiary",
-                  )}
-                >
-                  {singleDate ? formatDay(singleDate) : "Single Date"}
-                </AriaButton>
-              </DatePickerGroup>
-              <DatePickerPopover className="z-50">
-                <Calendar
-                  aria-label="Single date"
-                  className="w-fit rounded-2xl p-3"
-                >
-                  <CalendarHeader className="mb-2">
-                    <NavButton slot="previous" className="size-8" />
-                    <MonthYearControls
-                      panel={calendarPanel}
-                      onPanelChange={setCalendarPanel}
-                    />
-                    <NavButton slot="next" className="size-8" />
-                  </CalendarHeader>
-                  {calendarPanel === "months" ? (
-                    <MonthPicker onDone={() => setCalendarPanel("days")} />
-                  ) : calendarPanel === "years" ? (
-                    <YearPicker onDone={() => setCalendarPanel("days")} />
-                  ) : (
-                    <CalendarGrid>
-                      <CalendarGridHeader className="pb-1 text-[0.65rem]" />
-                      <CalendarGridBody>
-                        {(date) => (
-                          <CalendarCell
-                            date={date}
-                            className="size-8 text-xs sm:size-8"
-                          />
-                        )}
-                      </CalendarGridBody>
-                    </CalendarGrid>
-                  )}
-                </Calendar>
-              </DatePickerPopover>
-            </DatePicker>
+              onOpenChange={setSingleOpen}
+            />
           </div>
           <button
             type="button"

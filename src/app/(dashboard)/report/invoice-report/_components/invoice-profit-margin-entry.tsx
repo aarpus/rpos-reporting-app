@@ -2,6 +2,7 @@
 
 import { useStore } from "@/components/store/store-provider";
 import { Suspense } from "react";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import RetailInvoiceProfitMargin from "./retail-invoice-profit-margin";
 
 export function InvoiceProfitMarginEntry() {
@@ -15,11 +16,7 @@ export function InvoiceProfitMarginEntry() {
   }
   return (
     <Suspense
-      fallback={
-        <div className="px-4 py-6 text-sm text-text-secondary sm:px-6">
-          Loading profit margin report…
-        </div>
-      }
+      fallback={<ReportSkeleton />}
     >
       <RetailInvoiceProfitMargin />
     </Suspense>

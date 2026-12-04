@@ -4,13 +4,15 @@ import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import {
   parseBatchSnapshot,
-  parseShiftSnapshot,
   parseSnapshot,
   snapshotHash,
   schemaIdentifier,
   tables,
 } from "../src/lib/reporting/snapshot.ts";
-import { syncBatchSnapshot, syncOrderSnapshot, syncShiftSnapshot } from "../src/lib/reporting/sync.ts";
+import { parseRestaurantShift } from "../src/lib/reporting/restaurant-shift-snapshot.ts";
+import { syncRestaurantShift } from "../src/lib/reporting/restaurant-shift-sync.ts";
+import { readRestaurantShiftList } from "../src/lib/reporting/restaurant-shift-read.ts";
+import { syncBatchSnapshot, syncOrderSnapshot } from "../src/lib/reporting/sync.ts";
 import {
   parseReportFilters,
   readOrderReport,
@@ -251,7 +253,7 @@ test("missing SQL provisioning function is repairable without resetting a db-pus
   assert.equal((await db.query("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = $1 AND table_name = 'tbl_rpt_order'", [retailSchema])).rows[0].n, 0);
 });
 
-test("snapshot validation enforces complete arrays, store ownership, relations, and precise values", () => {
+test("snapshot validation enforces complete arrays, store ownership, relations, and precise values", async () => {
   const source = snapshot();
   assert.equal(
     parseSnapshot(source, "DT01").order.created_at,
@@ -285,7 +287,12 @@ test("snapshot validation enforces complete arrays, store ownership, relations, 
   const withBatch = structuredClone(source);
   withBatch.batch = { store_code: "DT01", batch_code: "BATCH-A" };
   assert.throws(() => parseSnapshot(withBatch, "DT01"), /envelope/);
-  assert.throws(() => parseShiftSnapshot({ request_id: "s", source_revision: "1", shift: { store_code: "DT01", shift_code: "SHIFT-AM" } }, "DT01"), /batch_code/);
+  assert.throws(() => parseRestaurantShift({ request_id: "s", source_revision: "1", shift: { shift_id: "7" } }), /envelope/);
+  assert.throws(() => parseRestaurantShift({ request_id: "s", shift: { shift_id: "7", business_date: "2026-09-10", status: "Open" } }), /batch_code/);
+  const samples = JSON.parse(await readFile(new URL("../docs/postman/store-reporting-shift.postman_data.json", import.meta.url), "utf8"));
+  assert.equal(samples.length, 2);
+  assert.equal(parseRestaurantShift(samples[0]).shift.summary.lines.length, 11);
+  assert.equal(parseRestaurantShift(samples[1]).shift.status, "Open");
   const batch = parseBatchSnapshot({ request_id: "b", source_revision: "1", batch: { store_code: "DT01", batch_code: "BATCH-A" } }, "DT01");
   assert.equal(batch.batch.batch_code, "BATCH-A");
 });
@@ -838,34 +845,30 @@ test("PostgreSQL reporting migrations, atomic snapshots, isolation and aggregati
       assert.ok(columns.some((row) => row.column_name === "employee_name"));
       assert.ok(columns.some((row) => row.column_name === "station_name"));
       assert.ok(columns.some((row) => row.table_name === "tbl_rpt_batch"));
-      assert.ok(columns.some((row) => row.table_name === "tbl_rpt_shift"));
+      assert.ok(columns.some((row) => row.table_name === "tbl_rpt_shift" && row.column_name === "summary"));
+      assert.ok(columns.some((row) => row.table_name === "tbl_rpt_shift" && row.column_name === "department_sales"));
       assert.ok(columns.some((row) => row.table_name === "sync_master_requests"));
-      const missingShift = parseShiftSnapshot({
-        request_id: "shift-missing",
-        source_revision: "1",
-        shift: { store_code: "DT01", shift_code: "SHIFT-AM", batch_code: "MISSING-BATCH" },
-      }, "DT01");
-      await assert.rejects(syncShiftSnapshot(db, scope, missingShift), /Create the batch/);
+      const samples = JSON.parse(await readFile(new URL("../docs/postman/store-reporting-shift.postman_data.json", import.meta.url), "utf8"));
+      const shift = parseRestaurantShift(samples[0]);
+      assert.equal((await syncRestaurantShift(db, scope, shift)).status, "accepted");
+      assert.equal((await syncRestaurantShift(db, scope, shift)).status, "duplicate");
       assert.equal(
-        (await db.query("SELECT count(*)::int AS n FROM store_dt01.tbl_rpt_shift")).rows[0].n,
-        0,
+        (await db.query("SELECT store_id, shift_code, status FROM store_dt01.tbl_rpt_shift")).rows[0].store_id,
+        "DT01",
       );
+      assert.equal(
+        (await db.query("SELECT shift_code FROM store_dt01.tbl_rpt_shift")).rows[0].shift_code,
+        "Shift# 7",
+      );
+      const listed = await readRestaurantShiftList(db, { ...scope, timezone: "Asia/Kolkata" }, { from: "2026-09-10", to: "2026-09-10" });
+      assert.equal(listed.length, 1);
+      assert.equal(listed[0].batch_code, "BATCH-20260910");
       const opened = parseBatchSnapshot({
         request_id: "batch-1",
         source_revision: "1",
         batch: { store_code: "DT01", batch_code: "BATCH-20261012", batchstart: "2026-10-08T09:00:00+05:30" },
       }, "DT01");
       assert.equal((await syncBatchSnapshot(db, scope, opened)).status, "accepted");
-      const shift = parseShiftSnapshot({
-        request_id: "shift-1",
-        source_revision: "1",
-        shift: { store_code: "DT01", shift_code: "SHIFT-AM", batch_code: "BATCH-20261012", shiftopenbal: "100.00" },
-      }, "DT01");
-      assert.equal((await syncShiftSnapshot(db, scope, shift)).status, "accepted");
-      assert.equal(
-        (await db.query("SELECT isopen, shiftopenbal::text FROM store_dt01.tbl_rpt_shift")).rows[0].shiftopenbal,
-        "100.00",
-      );
       const order = snapshot("DT01", "1", "named-order", "ORDER-NAMED");
       order.order.employee_name = "Asha Rao";
       order.order.batch_code = "BATCH-20261012";

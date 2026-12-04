@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { useEffect, useMemo, useState } from "react";
 import { LuUpload } from "react-icons/lu";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import {
   RetailReportDateFilter,
   type RetailAppliedDateFilter,
@@ -207,9 +208,7 @@ export default function RetailNoUpcDetailReport() {
             </Button>
           </div>
         ) : report.isFetching && groups.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-card-border bg-card-surface-area px-5 py-10 text-center">
-            <p className="text-sm font-medium text-text-secondary">Loading the NoUPC report.</p>
-          </div>
+          <ReportSkeleton />
         ) : groups.length === 0 ? (
           <div className="rounded-lg border border-dashed border-card-border bg-card-surface-area px-5 py-10 text-center">
             <p className="text-sm font-medium text-text-secondary">No NoUPC lines found for the selected date.</p>

@@ -22,6 +22,20 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/admin/stores": ["./database/reporting/**/*.sql"],
   },
+  async redirects() {
+    return [
+      {
+        source: "/apidoc",
+        destination: "/apidoc/index.html",
+        permanent: false,
+      },
+      {
+        source: "/apidoc/",
+        destination: "/apidoc/index.html",
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {

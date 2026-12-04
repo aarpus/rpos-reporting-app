@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useStore } from "@/components/store/store-provider";
 import { reportingQueryKey } from "@/lib/reporting/query-key";
+import { ReportSkeleton } from "../_components/report-skeleton";
 
 type Order = {
   order_code: string;
@@ -153,9 +154,7 @@ function StoreOrders({
           Refresh
         </button>
       </form>
-      {report.isPending && (
-        <p className="text-text-secondary">Loading reporting…</p>
-      )}
+      {report.isPending && <ReportSkeleton />}
       {report.error && (
         <p role="alert" className="text-error-500">
           {report.error.message}

@@ -28,6 +28,7 @@ This snapshot was verified against the **working tree on 2026-10-14**, including
 | Schema/provisioning | `prisma/schema.prisma`, migration SQL, `database/reporting/`, `scripts/install-reporting.mjs` |
 | Hosting | `wrangler.jsonc`, `open-next.config.ts`, `scripts/cloudflare.mjs` |
 | Tests | `tests/*.test.mjs`; PGlite isolation, Node 24 native TS execution |
+| API HTML docs | `docs/ai-handover/API_DOCUMENTATION.md` is the full contract. `@api` comments sit above POS route handlers. `npm run docs:api` regenerates `public/apidoc` for those POS groups only, served at `/apidoc` |
 
 ## Rules that must survive future edits
 
@@ -35,7 +36,9 @@ Never trust a client-provided schema or selected-store cookie for access. Rechec
 
 ## Current progress and blockers
 
-Live order/transaction reports, store/user administration, POS ingestion, inbox/preferences and PWA push code exist. Retail Shift End reads `tbl_shift_end_report` after a date search. Retail Day End, Week End, and Month End read `tbl_day_end_report`. Retail Transaction Journal reads `tbl_transaction_journal_report`. Retail Credit Card Transaction reads `tbl_creditcard_detail`. Retail Monthly Sales and Tax reads `tbl_monthly_sales_tax`. Retail Invoice Report reads `tbl_invoice_report`. Retail NoUPC Details reads `tbl_noupc_detail`. Retail POS push routes are shift, day-end-report, transaction-journal, credit-card-transaction, monthly-sales-tax, invoice, and no-upc-detail. Home, the other summary reports, and employee clock reports are sample/empty implementations. Consult status for the latest test and type-check results.
+Monthly sales tax validation fix (2026-12-01): grids may include `TaxName` text and four-decimal `TaxRate` columns. Money accepts extra trailing zeros without rounding and remains two-decimal strings. The screen leaves tax name/rate totals blank. Storage, month replacement, HMAC auth and store scope are unchanged; no database migration is needed.
+
+Live order/transaction reports, store/user administration, POS ingestion, inbox/preferences and PWA push code exist. Restaurant Shift End reads `tbl_rpt_shift` after a business-date search. Retail Shift End reads `tbl_shift_end_report` after a date search. Retail Day End, Week End, and Month End read `tbl_day_end_report`. Retail Transaction Journal reads `tbl_transaction_journal_report`. Retail Credit Card Transaction reads `tbl_creditcard_detail`. Retail Monthly Sales and Tax reads `tbl_monthly_sales_tax`. Retail Invoice Report reads `tbl_invoice_report`. Retail NoUPC Details reads `tbl_noupc_detail`. Retail POS push routes are shift, day-end-report, transaction-journal, credit-card-transaction, monthly-sales-tax, invoice, no-upc-detail, and dashboard-day. Retail home summary tiles read `tbl_dashboard_day` for one business date. Sales Detail and Sales Trend on that page read `tbl_day_end_report` for the selected date. Invoices (Last 7 Days) reads `tbl_invoice_report`, including the nullable `qty` column. Invoice Payment Reminder reads the same table for rows whose `po_id` is `0`. The rest of Home, the other summary reports, and employee clock reports are sample/empty implementations. Consult status for the latest test and type-check results.
 
 Most critical: current Prisma metadata IDs are integers, but tracked migrations still create UUID IDs without defaults. Do not recommend fresh production migration deployment as working until reconciled. Example environment files contain populated secret-like material; generate fresh secrets rather than copying those values. There is no source proxy despite stale README references. No durable push retry job or deployed environment verification exists.
 

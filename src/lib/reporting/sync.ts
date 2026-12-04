@@ -8,7 +8,6 @@ import {
   type OrderSnapshot,
   type ReportingTable,
   type ReportRow,
-  type ShiftSnapshot,
 } from "./snapshot.ts";
 
 export type ReportingScope = { schemaName: string; storeCode: string };
@@ -156,18 +155,11 @@ async function upsert(
 ) {
   if (!rows.length) return;
   const fields = tables[table].fields.map((field) => field.name);
-  if (
-    table === "tbl_rpt_order" ||
-    table === "tbl_rpt_batch" ||
-    table === "tbl_rpt_shift"
-  )
+  if (table === "tbl_rpt_order" || table === "tbl_rpt_batch")
     fields.push("source_revision", "snapshot_hash");
   const names = fields.map((field) => `"${field}"`);
   const key = tables[table].key;
-  const orderChild =
-    table !== "tbl_rpt_order" &&
-    table !== "tbl_rpt_batch" &&
-    table !== "tbl_rpt_shift";
+  const orderChild = table !== "tbl_rpt_order" && table !== "tbl_rpt_batch";
   const result = await db.query(
     `INSERT INTO ${schema}.${table} AS target (${names.join(", ")})
     SELECT ${names.join(", ")} FROM jsonb_populate_recordset(NULL::${schema}.${table}, $1::jsonb) WHERE TRUE
@@ -195,8 +187,6 @@ export async function syncBatchSnapshot(
   return syncMaster(
     db,
     scope,
-    "batch",
-    "tbl_rpt_batch",
     snapshot.request_id,
     snapshot.source_revision,
     snapshot.batch,
@@ -204,28 +194,9 @@ export async function syncBatchSnapshot(
   );
 }
 
-export async function syncShiftSnapshot(
-  db: Pick<Client, "query">,
-  scope: ReportingScope,
-  snapshot: ShiftSnapshot,
-): Promise<SyncResult> {
-  return syncMaster(
-    db,
-    scope,
-    "shift",
-    "tbl_rpt_shift",
-    snapshot.request_id,
-    snapshot.source_revision,
-    snapshot.shift,
-    String(snapshot.shift.shift_code),
-  );
-}
-
 async function syncMaster(
   db: Pick<Client, "query">,
   scope: ReportingScope,
-  kind: "batch" | "shift",
-  table: "tbl_rpt_batch" | "tbl_rpt_shift",
   requestId: string,
   sourceRevision: string,
   row: ReportRow,
@@ -235,7 +206,7 @@ async function syncMaster(
   const snapshot = {
     request_id: requestId,
     source_revision: sourceRevision,
-    [kind]: row,
+    batch: row,
   };
   const hash = snapshotHash(snapshot);
   if (row.store_code !== scope.storeCode)
@@ -258,7 +229,7 @@ async function syncMaster(
       requestId,
     ]);
     await db.query("SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))", [
-      `${scope.schemaName}:${kind}:${scope.storeCode}`,
+      `${scope.schemaName}:batch:${scope.storeCode}`,
       code,
     ]);
     const previous = await db.query<{
@@ -281,20 +252,12 @@ async function syncMaster(
         source_revision: sourceRevision,
       };
     }
-    if (kind === "shift") {
-      const parent = await db.query(
-        `SELECT 1 FROM ${schema}.tbl_rpt_batch WHERE store_code = $1 AND batch_code = $2 FOR SHARE`,
-        [scope.storeCode, row.batch_code],
-      );
-      if (!parent.rowCount)
-        throw new ReportingError("Create the batch before this shift.", 409);
-    }
-    const key = tables[table].key;
+    const key = tables.tbl_rpt_batch.key;
     const existing = await db.query<{
       source_revision: string;
       snapshot_hash: string;
     }>(
-      `SELECT source_revision::text, snapshot_hash FROM ${schema}.${table} WHERE store_code = $1 AND "${key}" = $2 FOR UPDATE`,
+      `SELECT source_revision::text, snapshot_hash FROM ${schema}.tbl_rpt_batch WHERE store_code = $1 AND "${key}" = $2 FOR UPDATE`,
       [scope.storeCode, code],
     );
     let status: SyncResult["status"] = "accepted";
@@ -311,13 +274,13 @@ async function syncMaster(
       }
     }
     if (status === "accepted") {
-      await upsert(db, schema, table, [
+      await upsert(db, schema, "tbl_rpt_batch", [
         { ...row, source_revision: sourceRevision, snapshot_hash: hash },
       ]);
     }
     await db.query(
       `INSERT INTO ${schema}.sync_master_requests (store_code, request_id, entity_kind, entity_code, source_revision, snapshot_hash, result) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [scope.storeCode, requestId, kind, code, sourceRevision, hash, status],
+      [scope.storeCode, requestId, "batch", code, sourceRevision, hash, status],
     );
     await db.query("COMMIT");
     return { status, request_id: requestId, source_revision: sourceRevision };

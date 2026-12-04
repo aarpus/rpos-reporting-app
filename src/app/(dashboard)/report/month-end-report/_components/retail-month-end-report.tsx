@@ -7,6 +7,7 @@ import { reportingQueryKey } from "@/lib/reporting/query-key";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { LuUpload } from "react-icons/lu";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import { RetailMonthYearFilter } from "../../_components/retail-month-year-filter";
 import {
   RetailPeriodSummary,
@@ -165,7 +166,7 @@ export default function RetailMonthEndReport() {
             </p>
           </div>
         ) : report.isFetching ? (
-          <p className="text-sm text-text-secondary">Loading the report.</p>
+          <ReportSkeleton />
         ) : report.error ? (
           <div role="alert" className="text-sm text-error-500">
             {report.error.message}{" "}

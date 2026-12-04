@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { LuUpload } from "react-icons/lu";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import {
   RetailReportTable,
   type RetailReportColumn,
@@ -332,7 +333,24 @@ export default function RetailCreditCardDetail() {
     window.print();
   }
 
-  if (!bounds || report.isFetching || report.error || (cardRows.length === 0 && externalRows.length === 0)) {
+  if (report.isFetching && !report.error) {
+    return (
+      <div className="min-h-full space-y-4 px-4 py-6 sm:px-6">
+        <Button
+          appearance="outline"
+          size="sm"
+          className="w-fit gap-1.5"
+          onPress={() => router.push("/report/credit-card-transaction")}
+        >
+          <ArrowLeft />
+          Back
+        </Button>
+        <ReportSkeleton />
+      </div>
+    );
+  }
+
+  if (!bounds || report.error || (cardRows.length === 0 && externalRows.length === 0)) {
     return (
       <div className="min-h-full space-y-4 px-4 py-6 sm:px-6">
         <Button
@@ -348,9 +366,7 @@ export default function RetailCreditCardDetail() {
           <p className="text-sm font-medium text-text-secondary">
             {report.error
               ? report.error.message
-              : report.isFetching
-                ? "Loading card transactions."
-                : "No card transaction details found for the selected date."}
+              : "No card transaction details found for the selected date."}
           </p>
           {report.error ? (
             <Button size="xs" appearance="outline" className="mt-3" onPress={() => void report.refetch()}>

@@ -97,10 +97,12 @@ function ReportCard({
   title,
   children,
   className,
+  titleClassName,
 }: {
   title: string;
   children: ReactNode;
   className?: string;
+  titleClassName?: string;
 }) {
   return (
     <section
@@ -109,7 +111,12 @@ function ReportCard({
         className,
       )}
     >
-      <h2 className="border-b border-card-border bg-background-gray-secondary_alt_2 px-2 py-1 text-[10px] font-semibold tracking-wide text-text-tertiary uppercase sm:px-2.5 sm:text-[11px]">
+      <h2
+        className={cn(
+          "border-b border-card-border bg-background-gray-secondary_alt_2 px-2 py-1 text-[10px] font-semibold tracking-wide text-text-tertiary uppercase sm:px-2.5 sm:text-[11px]",
+          titleClassName,
+        )}
+      >
         {title}
       </h2>
       {children}
@@ -297,19 +304,22 @@ export default function DayEndReportView({ batchId }: { batchId?: string }) {
     return (
       <div className="mt-2 space-y-2 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:mt-3 sm:space-y-2.5 lg:px-4">
         <div>
-          <h1 className="text-lg leading-6 font-semibold text-text-primary sm:text-xl">
+          <h1 className="text-[22px] leading-7 font-semibold text-text-primary">
             {reportMeta.title}
           </h1>
-          <p className="text-[11px] leading-4 text-text-tertiary">
+          <p className="text-[13px] leading-5 text-text-secondary">
             Search day-end batches and open the complete report
           </p>
         </div>
 
-        <ReportCard title="Filters">
-          <div className="space-y-2 px-2 py-2 sm:px-2.5">
+        <ReportCard
+          title="Filters"
+          titleClassName="px-3 py-2 text-sm leading-5 font-semibold tracking-normal text-text-primary normal-case sm:px-3 sm:text-sm"
+        >
+          <div className="space-y-2 px-3 py-2.5">
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
               <div className="flex w-full flex-col gap-1 sm:w-40">
-                <span className="text-[11px] font-medium text-text-secondary">
+                <span className="text-[13px] font-medium text-text-secondary">
                   Date Filter
                 </span>
                 <Select
@@ -391,57 +401,84 @@ export default function DayEndReportView({ batchId }: { batchId?: string }) {
         {hasAppliedFilters && (
           <Card className="overflow-hidden p-0">
             {filteredBatches.length === 0 ? (
-              <p className="px-6 py-6 text-center text-sm text-text-tertiary">
+              <p className="px-6 py-6 text-center text-[13px] text-text-secondary">
                 No day-end batches found for the selected dates.
               </p>
             ) : (
-              <TableRoot className="w-full rounded-none border-none">
-                <TableHeader>
-                  <TableRow className="[&_th]:border-t">
-                    <TableHead className="px-6 py-2.5 text-xs leading-4 font-semibold whitespace-nowrap text-text-secondary">
-                      Day End Date
-                    </TableHead>
-                    <TableHead className="px-6 py-2.5 text-xs leading-4 font-semibold text-text-secondary">
-                      Batch #
-                    </TableHead>
-                    <TableHead className="px-6 py-2.5 text-xs leading-4 font-semibold text-text-secondary">
-                      <div className="flex items-center justify-center">
-                        Action
-                      </div>
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+              <>
+                <ul className="divide-y divide-card-border md:hidden">
                   {filteredBatches.map((batch) => (
-                    <TableRow key={batch.id} className="[&_td]:border-none">
-                      <TableCell className="px-6 py-3.5 text-sm leading-5 whitespace-nowrap text-text-secondary">
-                        {batch.endedAt}
-                      </TableCell>
-                      <TableCell className="px-6 py-3.5 text-sm leading-5 font-medium whitespace-nowrap text-text-primary">
-                        {batch.id}
-                      </TableCell>
-                      <TableCell className="px-6 py-3.5">
-                        <div className="flex items-center justify-center">
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Link
-                                href={`/report/day-end-report/${batch.id}`}
-                                aria-label={`View day end report for batch ${batch.id}`}
-                                className="inline-flex size-8 items-center justify-center rounded-lg bg-badge-primary-background text-badge-primary-icon-color transition hover:bg-primary-100"
-                              >
-                                <LuEye className="size-4" />
-                              </Link>
-                            </TooltipTrigger>
-                            <TooltipContent className="block">
-                              <p>View day end report</p>
-                            </TooltipContent>
-                          </Tooltip>
+                    <li key={batch.id} className="px-4 py-3">
+                      <dl className="space-y-2">
+                        <div className="flex items-start justify-between gap-4">
+                          <dt className="shrink-0 text-xs leading-4 font-medium text-text-secondary">Day End Date</dt>
+                          <dd className="min-w-0 text-right text-[13px] leading-5 break-words text-text-primary">{batch.endedAt}</dd>
                         </div>
-                      </TableCell>
-                    </TableRow>
+                        <div className="flex items-start justify-between gap-4">
+                          <dt className="shrink-0 text-xs leading-4 font-medium text-text-secondary">Batch #</dt>
+                          <dd className="min-w-0 text-right text-[13px] leading-5 font-medium tabular-nums text-text-primary">{batch.id}</dd>
+                        </div>
+                      </dl>
+                      <div className="mt-3 flex justify-center border-t border-card-border pt-3">
+                        <Link
+                          href={`/report/day-end-report/${batch.id}`}
+                          aria-label={`View day end report for batch ${batch.id}`}
+                          className="inline-flex size-8 items-center justify-center rounded-lg bg-badge-primary-background text-badge-primary-icon-color transition hover:bg-primary-100"
+                        >
+                          <LuEye className="size-4" />
+                        </Link>
+                      </div>
+                    </li>
                   ))}
-                </TableBody>
-              </TableRoot>
+                </ul>
+                <TableRoot className="hidden w-full rounded-none border-none md:block">
+                  <TableHeader className="bg-background-gray-secondary_alt_2">
+                    <TableRow className="[&_th]:border-t">
+                      <TableHead className="px-3 py-2 text-[13px] leading-5 font-medium whitespace-nowrap text-text-secondary">
+                        Day End Date
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-[13px] leading-5 font-medium text-text-secondary">
+                        Batch #
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-[13px] leading-5 font-medium text-text-secondary">
+                        <div className="flex items-center justify-center">
+                          Action
+                        </div>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredBatches.map((batch) => (
+                      <TableRow key={batch.id} className="[&_td]:border-none">
+                        <TableCell className="px-3 py-2 text-[13px] leading-5 whitespace-nowrap text-text-primary">
+                          {batch.endedAt}
+                        </TableCell>
+                        <TableCell className="px-3 py-2 text-[13px] leading-5 font-medium whitespace-nowrap tabular-nums text-text-primary">
+                          {batch.id}
+                        </TableCell>
+                        <TableCell className="px-3 py-2">
+                          <div className="flex items-center justify-center">
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Link
+                                  href={`/report/day-end-report/${batch.id}`}
+                                  aria-label={`View day end report for batch ${batch.id}`}
+                                  className="inline-flex size-8 items-center justify-center rounded-lg bg-badge-primary-background text-badge-primary-icon-color transition hover:bg-primary-100"
+                                >
+                                  <LuEye className="size-4" />
+                                </Link>
+                              </TooltipTrigger>
+                              <TooltipContent className="block">
+                                <p>View day end report</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </TableRoot>
+              </>
             )}
           </Card>
         )}

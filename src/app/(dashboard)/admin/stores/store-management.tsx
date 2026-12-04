@@ -488,9 +488,7 @@ function StoreFormDialog({
               maxLength={64}
               disabled={Boolean(store) || pending}
               value={storeCode}
-              onChange={(event) =>
-                setStoreCode(event.target.value.toUpperCase())
-              }
+              onChange={(event) => setStoreCode(event.target.value)}
               className={inputClass}
               placeholder="DT01"
             />

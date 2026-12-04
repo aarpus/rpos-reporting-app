@@ -2,6 +2,7 @@
 
 import { useStore } from "@/components/store/store-provider";
 import { Suspense } from "react";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import RetailCreditCardDetail from "./retail-credit-card-detail";
 
 export function CreditCardTransactionDetailEntry() {
@@ -15,11 +16,7 @@ export function CreditCardTransactionDetailEntry() {
   }
   return (
     <Suspense
-      fallback={
-        <div className="px-4 py-6 text-sm text-text-secondary sm:px-6">
-          Loading card transaction details…
-        </div>
-      }
+      fallback={<ReportSkeleton />}
     >
       <RetailCreditCardDetail />
     </Suspense>

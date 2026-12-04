@@ -1,43 +1,348 @@
 "use client";
 
 import { Button } from "@/components/tailgrids/core/button";
+import { useStore } from "@/components/store/store-provider";
 import { cn } from "@/utils/cn";
 import { ArrowLeft } from "@tailgrids/icons";
-import { useRouter } from "next/navigation";
-import {
-  amountClass,
-  DenseTable,
-  Meta,
-  money,
-  pct,
-  ReportCard,
-  Td,
-  TotalRow,
-} from "../../_components/report-ui";
-import {
-  shiftCardPayments,
-  shiftCardPaymentTotal,
-  shiftCashAudit,
-  shiftDepartmentTotal,
-  shiftDepartments,
-  shiftDiscountTotal,
-  shiftDiscounts,
-  shiftReportMeta,
-  shiftReturnsVoids,
-  shiftReturnsVoidsTotal,
-  shiftSummary,
-  shiftVoidItems,
-  shifts,
-} from "./data";
+import { useQuery } from "@tanstack/react-query";
+import { notFound, useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+import { ReportSkeleton } from "../../_components/report-skeleton";
+import { amountClass, money, pct } from "../../_components/report-ui";
+import { formatShiftStamp } from "./retail-shift-data";
 
-export default function ShiftEndReportView({ shiftId }: { shiftId: string }) {
+type SummaryLine = { label: string; value: string; kind: "money" | "count" | "text" };
+type DepartmentSale = {
+  no: number;
+  name: string;
+  trans: number;
+  qty: string;
+  amount: string;
+  discount: string;
+  discount_pct: string;
+  subtotal: string;
+  tax: string;
+  total: string;
+  sales_pct: string;
+};
+type CashAuditRow = {
+  no: number;
+  shift: number;
+  employee: string;
+  open: string;
+  sales: string;
+  tip: string;
+  close: string;
+  total: string;
+  cash_gratuity: string;
+  non_cash_tip: string;
+  cash_tip: string;
+  non_cash_tip_withheld: string;
+  gratuity_withheld: string;
+  owed_to_rest: string;
+  received: string;
+};
+type CardPaymentRow = { no: number; name: string; count: number; sale: string; tip: string; total: string };
+type ReturnVoidRow = {
+  no: number;
+  check: string;
+  type: string;
+  tender: string;
+  amount: string;
+  by: string;
+  approved_by: string;
+  terminal: string;
+};
+type DiscountRow = { no: number; check: string; name: string; reason: string; before: string; amount: string; after: string };
+type VoidItemRow = { no: number; reason: string; count: number; employee: string; shift: number };
+type ShiftDetail = {
+  id: string;
+  shift_code: string | null;
+  shift_id: string;
+  station_code: string | null;
+  station_name: string | null;
+  business_date: string;
+  batch_code: string;
+  shift_start: string | null;
+  shift_end: string | null;
+  status: "Open" | "Close";
+  summary: { user_name: string | null; lines: SummaryLine[] };
+  department_sales: DepartmentSale[];
+  cash_audit: CashAuditRow[];
+  card_payments: CardPaymentRow[];
+  return_void_trans: ReturnVoidRow[];
+  discounts: DiscountRow[];
+  void_items: VoidItemRow[];
+};
+type ShiftDetailResponse = { timezone: string; shift: ShiftDetail | null };
+
+function asNumber(value: string) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
+function sum(values: string[]) {
+  return values.reduce((total, value) => total + asNumber(value), 0);
+}
+
+function quantity(value: string) {
+  const number = asNumber(value);
+  return Number.isInteger(number) ? String(number) : number.toFixed(2);
+}
+
+function businessDateLabel(value: string) {
+  const date = new Date(`${value}T00:00:00Z`);
+  if (!Number.isFinite(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
+function clock(iso: string | null, timeZone: string) {
+  const label = formatShiftStamp(iso, timeZone);
+  return label.split(" ").slice(-2).join(" ");
+}
+
+function printedAtLabel(date: Date) {
+  return new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).format(date);
+}
+
+const cashMoneyKeys = [
+  "open",
+  "sales",
+  "tip",
+  "close",
+  "total",
+  "cash_gratuity",
+  "non_cash_tip",
+  "cash_tip",
+  "non_cash_tip_withheld",
+  "gratuity_withheld",
+  "owed_to_rest",
+  "received",
+] as const;
+
+type Column = { label: string; align?: "left" | "right" };
+type Field = { value: ReactNode; align?: "left" | "right"; className?: string };
+type ReportRow = { key: string; cells: Field[]; total?: boolean };
+
+function field(value: ReactNode, align: "left" | "right" = "left", className?: string): Field {
+  return { value, align, className };
+}
+
+function isBlank(value: ReactNode) {
+  return typeof value === "string" && value.trim() === "";
+}
+
+function Section({
+  title,
+  children,
+  className,
+}: {
+  title: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section
+      className={cn(
+        "min-w-0 overflow-hidden rounded-lg border border-card-border bg-card-surface-area",
+        className,
+      )}
+    >
+      <h2 className="border-b border-card-border bg-background-gray-secondary_alt_2 px-3 py-2 text-sm leading-5 font-semibold text-text-primary">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function ReportTable({
+  minWidth,
+  head,
+  rows,
+}: {
+  minWidth?: string;
+  head: Column[];
+  rows: ReportRow[];
+}) {
+  return (
+    <>
+      <ul className="divide-y divide-card-border md:hidden">
+        {rows.map((row) => (
+          <li
+            key={row.key}
+            className={cn("px-4 py-3", row.total && "bg-background-gray-secondary_alt_2")}
+          >
+            <dl className="space-y-2">
+              {head.map((col, index) => {
+                const cell = row.cells[index];
+                if (!cell || isBlank(cell.value)) return null;
+                return (
+                  <div key={`${row.key}-${col.label}`} className="flex items-start justify-between gap-4">
+                    <dt className="shrink-0 text-xs leading-4 font-medium text-text-secondary">{col.label}</dt>
+                    <dd
+                      className={cn(
+                        "min-w-0 text-right text-[13px] leading-5 break-words text-text-primary tabular-nums",
+                        row.total && "font-semibold",
+                        cell.className,
+                      )}
+                    >
+                      {cell.value}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden max-w-full overflow-x-auto md:block">
+        <table
+          className="w-full text-left text-[13px] leading-5 text-text-secondary tabular-nums"
+          style={minWidth ? { minWidth } : undefined}
+        >
+          <thead>
+            <tr>
+              {head.map((col) => (
+                <th
+                  key={col.label}
+                  className={cn(
+                    "border-b border-card-border bg-background-gray-secondary_alt_2 px-3 py-2 text-[13px] leading-5 font-medium whitespace-nowrap text-text-secondary",
+                    col.align === "right" && "text-right tabular-nums",
+                  )}
+                >
+                  {col.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-card-border">
+            {rows.map((row) => (
+              <tr
+                key={row.key}
+                className={cn(
+                  row.total && "bg-background-gray-secondary_alt_2 text-sm leading-5 font-semibold text-text-primary",
+                )}
+              >
+                {row.cells.map((cell, index) => (
+                  <td
+                    key={head[index]?.label ?? index}
+                    className={cn(
+                      "px-3 py-2 align-middle whitespace-nowrap",
+                      cell.align === "right" && "text-right tabular-nums",
+                      cell.className,
+                    )}
+                  >
+                    {cell.value}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function Stamp({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0 px-1 text-center">
+      <p className="text-xs leading-4 text-text-secondary">{label}</p>
+      <p className="text-sm leading-5 font-medium break-words text-text-primary">{value}</p>
+    </div>
+  );
+}
+
+export default function ShiftEndReportView({ id }: { id: string }) {
   const router = useRouter();
-  const shift = shifts.find((item) => item.id === shiftId) ?? shifts[1];
+  const { selectedStore } = useStore();
+  const storeCode = selectedStore?.storeCode ?? "";
+  const report = useQuery({
+    queryKey: ["restaurant-shift-end", storeCode, id],
+    enabled: Boolean(storeCode),
+    queryFn: async ({ signal }): Promise<ShiftDetailResponse> => {
+      const params = new URLSearchParams({ store_code: storeCode, id });
+      const response = await fetch(`/api/reporting/restaurant/shift-end?${params}`, {
+        signal,
+        cache: "no-store",
+      });
+      if (response.status === 404) return { timezone: selectedStore?.timezone ?? "UTC", shift: null };
+      const body = (await response.json()) as ShiftDetailResponse & { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Unable to load this shift.");
+      return body;
+    },
+  });
+  const shift = report.data?.shift;
+  const timezone = report.data?.timezone ?? selectedStore?.timezone ?? "UTC";
+  const [printedAt, setPrintedAt] = useState("");
+  useEffect(() => {
+    // The stamp is the browser clock at open, matching the retail shift print header.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- captured once from the browser clock
+    setPrintedAt(printedAtLabel(new Date()));
+  }, []);
+
+  if (report.isSuccess && !shift) notFound();
+  if (!shift) {
+    if (!report.error) return <ReportSkeleton />;
+    return (
+      <div className="px-4 py-4 text-sm text-text-secondary sm:px-6">
+        <span role="alert" className="text-error-500">
+          {report.error.message}{" "}
+          <Button size="xs" appearance="outline" onPress={() => void report.refetch()}>
+            Retry
+          </Button>
+        </span>
+      </div>
+    );
+  }
+
+  const departments = shift.department_sales;
+  const departmentTotal = {
+    trans: departments.reduce((total, row) => total + row.trans, 0),
+    qty: sum(departments.map((row) => row.qty)),
+    amount: sum(departments.map((row) => row.amount)),
+    discount: sum(departments.map((row) => row.discount)),
+    subtotal: sum(departments.map((row) => row.subtotal)),
+    tax: sum(departments.map((row) => row.tax)),
+    total: sum(departments.map((row) => row.total)),
+  };
+  const cashTotal = Object.fromEntries(
+    cashMoneyKeys.map((key) => [key, sum(shift.cash_audit.map((row) => row[key]))]),
+  ) as Record<(typeof cashMoneyKeys)[number], number>;
+  const cardTotal = {
+    count: shift.card_payments.reduce((total, row) => total + row.count, 0),
+    sale: sum(shift.card_payments.map((row) => row.sale)),
+    tip: sum(shift.card_payments.map((row) => row.tip)),
+    total: sum(shift.card_payments.map((row) => row.total)),
+  };
+  const returnTotal = sum(shift.return_void_trans.map((row) => row.amount));
+  const discountTotal = {
+    before: sum(shift.discounts.map((row) => row.before)),
+    amount: sum(shift.discounts.map((row) => row.amount)),
+    after: sum(shift.discounts.map((row) => row.after)),
+  };
+  const voidCount = shift.void_items.reduce((total, row) => total + row.count, 0);
+  const station = shift.station_name || shift.station_code || "";
+  const shiftLabel = shift.shift_code || shift.shift_id;
 
   return (
-    <div className="mt-2 space-y-2 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:mt-3 sm:space-y-2.5 lg:px-4">
+    <div className="mt-2 min-w-0 max-w-full space-y-2.5 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:mt-3 lg:px-4">
       <div className="flex flex-col gap-1.5">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+        <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
           <Button
             appearance="outline"
             size="sm"
@@ -47,54 +352,45 @@ export default function ShiftEndReportView({ shiftId }: { shiftId: string }) {
             <ArrowLeft />
             Shift report
           </Button>
-          <h1 className="text-center text-lg leading-6 font-semibold text-text-primary sm:text-xl">
-            {shiftReportMeta.title}
+          <h1 className="text-center text-[22px] leading-7 font-semibold text-text-primary">
+            Shift End Report
           </h1>
-          <span aria-hidden />
+          <span aria-hidden className="hidden sm:block" />
         </div>
-        <p className="text-center text-[11px] leading-4 text-text-tertiary">
-          Shift #{shift.shiftNo} · {shift.station} · {shiftReportMeta.userName}
+        <p className="text-center text-[13px] leading-5 text-text-secondary">
+          {shiftLabel} · {station} · {shift.summary.user_name ?? ""}
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 rounded-lg border border-card-border bg-card-surface-area px-2 py-1.5 text-center text-[11px] leading-4 sm:grid-cols-4">
-        <Meta label="Business date" value={shiftReportMeta.businessDateLabel} />
-        <Meta label="Day start" value={shiftReportMeta.dayStart} />
-        <Meta
-          label="Day end"
-          value={shift.dateLabel.split(" ").slice(-2).join(" ")}
-        />
-        <Meta label="Printed" value={shiftReportMeta.printedAt} />
+      <div className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-card-border bg-card-surface-area px-2 py-2 sm:grid-cols-4">
+        <Stamp label="Business date" value={businessDateLabel(shift.business_date)} />
+        <Stamp label="Day start" value={clock(shift.shift_start, timezone)} />
+        <Stamp label="Day end" value={clock(shift.shift_end, timezone)} />
+        <Stamp label="Printed" value={printedAt} />
       </div>
 
-      <ReportCard title="1. Summary overview">
-        <div className="grid grid-cols-2 divide-x divide-y divide-card-border sm:grid-cols-3 xl:grid-cols-6">
-          {shiftSummary.map((item) => (
-            <div key={item.label} className="px-2 py-1.5">
-              <p className="text-[10px] leading-4 text-text-tertiary">
-                {item.label}
-              </p>
-              <p
-                className={cn(
-                  "mt-0.5 text-sm leading-5 font-semibold tabular-nums",
-                  item.kind === "text" || item.kind === "count"
-                    ? "text-text-primary"
-                    : amountClass(item.value as number),
-                )}
-              >
-                {item.kind === "text"
-                  ? item.value
-                  : item.kind === "count"
-                    ? item.value
-                    : money(item.value as number)}
-              </p>
-            </div>
-          ))}
+      <Section title="1. Summary overview">
+        <div className="overflow-x-auto">
+          <div className="grid min-w-full grid-cols-2 divide-x divide-y divide-card-border md:grid-cols-3 xl:grid-cols-6">
+            {shift.summary.lines.map((item) => (
+              <div key={item.label} className="px-3 py-2">
+                <p className="text-[13px] leading-4 text-text-secondary">{item.label}</p>
+                <p
+                  className={cn(
+                    "mt-0.5 text-lg leading-6 font-semibold whitespace-nowrap tabular-nums",
+                    item.kind === "money" ? amountClass(asNumber(item.value)) : "text-text-primary",
+                  )}
+                >
+                  {item.kind === "money" ? money(asNumber(item.value)) : item.value}
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
-      </ReportCard>
+      </Section>
 
-      <ReportCard title="2. Department sales summary">
-        <DenseTable
+      <Section title="2. Department sales summary">
+        <ReportTable
           minWidth="46rem"
           head={[
             { label: "#" },
@@ -109,49 +405,46 @@ export default function ShiftEndReportView({ shiftId }: { shiftId: string }) {
             { label: "Total", align: "right" },
             { label: "Sales %", align: "right" },
           ]}
-        >
-          {shiftDepartments.map((row) => (
-            <tr key={row.name}>
-              <Td>{row.no}</Td>
-              <Td className="font-medium text-text-primary">{row.name}</Td>
-              <Td align="right">{row.trans}</Td>
-              <Td align="right">{row.qty}</Td>
-              <Td align="right">{money(row.amount)}</Td>
-              <Td align="right" className={amountClass(row.discount)}>
-                {money(row.discount)}
-              </Td>
-              <Td align="right">{pct(row.discountPct)}</Td>
-              <Td align="right">{money(row.subtotal)}</Td>
-              <Td align="right">{money(row.tax)}</Td>
-              <Td align="right" className="font-medium text-text-primary">
-                {money(row.total)}
-              </Td>
-              <Td align="right">{pct(row.salesPct)}</Td>
-            </tr>
-          ))}
-          <TotalRow>
-            <Td> </Td>
-            <Td>Grand total</Td>
-            <Td align="right">{shiftDepartmentTotal.trans}</Td>
-            <Td align="right">{shiftDepartmentTotal.qty}</Td>
-            <Td align="right">{money(shiftDepartmentTotal.amount)}</Td>
-            <Td
-              align="right"
-              className={amountClass(shiftDepartmentTotal.discount)}
-            >
-              {money(shiftDepartmentTotal.discount)}
-            </Td>
-            <Td align="right">{pct(shiftDepartmentTotal.discountPct)}</Td>
-            <Td align="right">{money(shiftDepartmentTotal.subtotal)}</Td>
-            <Td align="right">{money(shiftDepartmentTotal.tax)}</Td>
-            <Td align="right">{money(shiftDepartmentTotal.total)}</Td>
-            <Td align="right">{pct(shiftDepartmentTotal.salesPct)}</Td>
-          </TotalRow>
-        </DenseTable>
-      </ReportCard>
+          rows={[
+            ...departments.map((row) => ({
+              key: `${row.no}-${row.name}`,
+              cells: [
+                field(row.no),
+                field(row.name, "left", "font-medium text-text-primary"),
+                field(row.trans, "right"),
+                field(quantity(row.qty), "right"),
+                field(money(asNumber(row.amount)), "right"),
+                field(money(asNumber(row.discount)), "right", amountClass(asNumber(row.discount))),
+                field(pct(asNumber(row.discount_pct)), "right"),
+                field(money(asNumber(row.subtotal)), "right"),
+                field(money(asNumber(row.tax)), "right"),
+                field(money(asNumber(row.total)), "right", "font-medium text-text-primary"),
+                field(pct(asNumber(row.sales_pct)), "right"),
+              ],
+            })),
+            {
+              key: "department-total",
+              total: true,
+              cells: [
+                field(" "),
+                field("Grand total"),
+                field(departmentTotal.trans, "right"),
+                field(quantity(departmentTotal.qty.toFixed(2)), "right"),
+                field(money(departmentTotal.amount), "right"),
+                field(money(departmentTotal.discount), "right", amountClass(departmentTotal.discount)),
+                field(pct(departments.length ? 100 : 0), "right"),
+                field(money(departmentTotal.subtotal), "right"),
+                field(money(departmentTotal.tax), "right"),
+                field(money(departmentTotal.total), "right"),
+                field(pct(departments.length ? 100 : 0), "right"),
+              ],
+            },
+          ]}
+        />
+      </Section>
 
-      <ReportCard title="3. Cash audit summary">
-        <DenseTable
+      <Section title="3. Cash audit summary">
+        <ReportTable
           minWidth="58rem"
           head={[
             { label: "#" },
@@ -170,59 +463,46 @@ export default function ShiftEndReportView({ shiftId }: { shiftId: string }) {
             { label: "Owed to rest", align: "right" },
             { label: "Received", align: "right" },
           ]}
-        >
-          <tr>
-            <Td>{shiftCashAudit.no}</Td>
-            <Td>{shiftCashAudit.shift}</Td>
-            <Td className="font-medium text-text-primary">
-              {shiftCashAudit.employee}
-            </Td>
-            <Td align="right">{money(shiftCashAudit.open)}</Td>
-            <Td align="right">{money(shiftCashAudit.sales)}</Td>
-            <Td align="right">{money(shiftCashAudit.tip)}</Td>
-            <Td align="right">{money(shiftCashAudit.close)}</Td>
-            <Td align="right">{money(shiftCashAudit.total)}</Td>
-            <Td align="right">{money(shiftCashAudit.cashGratuity)}</Td>
-            <Td align="right">{money(shiftCashAudit.nonCashTip)}</Td>
-            <Td align="right">{money(shiftCashAudit.cashTip)}</Td>
-            <Td align="right">{money(shiftCashAudit.nonCashTipWithheld)}</Td>
-            <Td align="right">{money(shiftCashAudit.gratuityWithheld)}</Td>
-            <Td
-              align="right"
-              className={amountClass(shiftCashAudit.owedToRest)}
-            >
-              {money(shiftCashAudit.owedToRest)}
-            </Td>
-            <Td align="right">{money(shiftCashAudit.received)}</Td>
-          </tr>
-          <TotalRow>
-            <Td> </Td>
-            <Td> </Td>
-            <Td>Total</Td>
-            <Td align="right">{money(shiftCashAudit.open)}</Td>
-            <Td align="right">{money(shiftCashAudit.sales)}</Td>
-            <Td align="right">{money(shiftCashAudit.tip)}</Td>
-            <Td align="right">{money(shiftCashAudit.close)}</Td>
-            <Td align="right">{money(shiftCashAudit.total)}</Td>
-            <Td align="right">{money(shiftCashAudit.cashGratuity)}</Td>
-            <Td align="right">{money(shiftCashAudit.nonCashTip)}</Td>
-            <Td align="right">{money(shiftCashAudit.cashTip)}</Td>
-            <Td align="right">{money(shiftCashAudit.nonCashTipWithheld)}</Td>
-            <Td align="right">{money(shiftCashAudit.gratuityWithheld)}</Td>
-            <Td
-              align="right"
-              className={amountClass(shiftCashAudit.owedToRest)}
-            >
-              {money(shiftCashAudit.owedToRest)}
-            </Td>
-            <Td align="right">{money(shiftCashAudit.received)}</Td>
-          </TotalRow>
-        </DenseTable>
-      </ReportCard>
+          rows={[
+            ...shift.cash_audit.map((row) => ({
+              key: `${row.no}-${row.employee}`,
+              cells: [
+                field(row.no),
+                field(row.shift),
+                field(row.employee, "left", "font-medium text-text-primary"),
+                field(money(asNumber(row.open)), "right"),
+                field(money(asNumber(row.sales)), "right"),
+                field(money(asNumber(row.tip)), "right"),
+                field(money(asNumber(row.close)), "right"),
+                field(money(asNumber(row.total)), "right"),
+                field(money(asNumber(row.cash_gratuity)), "right"),
+                field(money(asNumber(row.non_cash_tip)), "right"),
+                field(money(asNumber(row.cash_tip)), "right"),
+                field(money(asNumber(row.non_cash_tip_withheld)), "right"),
+                field(money(asNumber(row.gratuity_withheld)), "right"),
+                field(money(asNumber(row.owed_to_rest)), "right", amountClass(asNumber(row.owed_to_rest))),
+                field(money(asNumber(row.received)), "right"),
+              ],
+            })),
+            {
+              key: "cash-total",
+              total: true,
+              cells: [
+                field(" "),
+                field(" "),
+                field("Total"),
+                ...cashMoneyKeys.map((key) =>
+                  field(money(cashTotal[key]), "right", key === "owed_to_rest" ? amountClass(cashTotal[key]) : undefined),
+                ),
+              ],
+            },
+          ]}
+        />
+      </Section>
 
-      <div className="grid gap-2 sm:grid-cols-2">
-        <ReportCard title="4. Card payment summary">
-          <DenseTable
+      <div className="grid min-w-0 grid-cols-1 gap-2.5 lg:grid-cols-2">
+        <Section title="4. Card payment summary">
+          <ReportTable
             head={[
               { label: "#" },
               { label: "Card" },
@@ -231,32 +511,36 @@ export default function ShiftEndReportView({ shiftId }: { shiftId: string }) {
               { label: "Tip", align: "right" },
               { label: "Total", align: "right" },
             ]}
-          >
-            {shiftCardPayments.map((row) => (
-              <tr key={row.name}>
-                <Td>{row.no}</Td>
-                <Td className="font-medium text-text-primary">{row.name}</Td>
-                <Td align="right">{row.count}</Td>
-                <Td align="right">{money(row.sale)}</Td>
-                <Td align="right">{money(row.tip)}</Td>
-                <Td align="right" className="font-medium text-text-primary">
-                  {money(row.total)}
-                </Td>
-              </tr>
-            ))}
-            <TotalRow>
-              <Td> </Td>
-              <Td>Total</Td>
-              <Td align="right">{shiftCardPaymentTotal.count}</Td>
-              <Td align="right">{money(shiftCardPaymentTotal.sale)}</Td>
-              <Td align="right">{money(shiftCardPaymentTotal.tip)}</Td>
-              <Td align="right">{money(shiftCardPaymentTotal.total)}</Td>
-            </TotalRow>
-          </DenseTable>
-        </ReportCard>
+            rows={[
+              ...shift.card_payments.map((row) => ({
+                key: `${row.no}-${row.name}`,
+                cells: [
+                  field(row.no),
+                  field(row.name, "left", "font-medium text-text-primary"),
+                  field(row.count, "right"),
+                  field(money(asNumber(row.sale)), "right"),
+                  field(money(asNumber(row.tip)), "right"),
+                  field(money(asNumber(row.total)), "right", "font-medium text-text-primary"),
+                ],
+              })),
+              {
+                key: "card-total",
+                total: true,
+                cells: [
+                  field(" "),
+                  field("Total"),
+                  field(cardTotal.count, "right"),
+                  field(money(cardTotal.sale), "right"),
+                  field(money(cardTotal.tip), "right"),
+                  field(money(cardTotal.total), "right"),
+                ],
+              },
+            ]}
+          />
+        </Section>
 
-        <ReportCard title="14. Void items">
-          <DenseTable
+        <Section title="14. Void items">
+          <ReportTable
             head={[
               { label: "#" },
               { label: "Void reason" },
@@ -264,33 +548,31 @@ export default function ShiftEndReportView({ shiftId }: { shiftId: string }) {
               { label: "Employee" },
               { label: "Shift", align: "right" },
             ]}
-          >
-            {shiftVoidItems.map((row) => (
-              <tr key={row.reason}>
-                <Td>{row.no}</Td>
-                <Td className="font-medium text-text-primary">{row.reason}</Td>
-                <Td align="right">{row.count}</Td>
-                <Td>{row.employee}</Td>
-                <Td align="right">{shift.shiftNo}</Td>
-              </tr>
-            ))}
-            <TotalRow>
-              <Td> </Td>
-              <Td>Total</Td>
-              <Td align="right">
-                {shiftVoidItems.reduce((sum, row) => sum + row.count, 0)}
-              </Td>
-              <Td> </Td>
-              <Td> </Td>
-            </TotalRow>
-          </DenseTable>
-        </ReportCard>
+            rows={[
+              ...shift.void_items.map((row) => ({
+                key: `${row.no}-${row.reason}`,
+                cells: [
+                  field(row.no),
+                  field(row.reason, "left", "font-medium text-text-primary"),
+                  field(row.count, "right"),
+                  field(row.employee),
+                  field(row.shift, "right"),
+                ],
+              })),
+              {
+                key: "void-total",
+                total: true,
+                cells: [field(" "), field("Total"), field(voidCount, "right"), field(" "), field(" ")],
+              },
+            ]}
+          />
+        </Section>
       </div>
 
-      <div className="grid gap-2 md:grid-cols-2">
-        <ReportCard title="5. Return / void transaction" className="min-w-0">
-          <DenseTable
-            minWidth="34rem"
+      <div className="grid min-w-0 grid-cols-1 gap-2.5 lg:grid-cols-2">
+        <Section title="5. Return / void transaction" className="min-w-0">
+          <ReportTable
+            minWidth="40rem"
             head={[
               { label: "#" },
               { label: "Check #" },
@@ -298,49 +580,54 @@ export default function ShiftEndReportView({ shiftId }: { shiftId: string }) {
               { label: "Tender" },
               { label: "Amount", align: "right" },
               { label: "Performed by" },
+              { label: "Approved by" },
               { label: "Terminal" },
             ]}
-          >
-            {shiftReturnsVoids.map((row) => (
-              <tr key={`${row.check}-${row.type}`}>
-                <Td>{row.no}</Td>
-                <Td className="font-medium text-text-primary">{row.check}</Td>
-                <Td>
-                  <span
-                    className={cn(
-                      "rounded-full px-1.5 py-px text-[10px] font-semibold",
-                      row.type === "VOID"
-                        ? "bg-badge-error-background text-badge-error-text"
-                        : "bg-badge-warning-background text-badge-warning-text",
-                    )}
-                  >
-                    {row.type}
-                  </span>
-                </Td>
-                <Td>{row.tender}</Td>
-                <Td align="right" className={amountClass(row.amount, true)}>
-                  {money(row.amount)}
-                </Td>
-                <Td>{row.by}</Td>
-                <Td>{shift.station}</Td>
-              </tr>
-            ))}
-            <TotalRow>
-              <Td> </Td>
-              <Td> </Td>
-              <Td>Total</Td>
-              <Td> </Td>
-              <Td align="right" className={amountClass(shiftReturnsVoidsTotal)}>
-                {money(shiftReturnsVoidsTotal)}
-              </Td>
-              <Td> </Td>
-              <Td> </Td>
-            </TotalRow>
-          </DenseTable>
-        </ReportCard>
+            rows={[
+              ...shift.return_void_trans.map((row) => ({
+                key: `${row.no}-${row.check}-${row.type}`,
+                cells: [
+                  field(row.no),
+                  field(row.check, "left", "font-medium text-text-primary"),
+                  field(
+                    <span
+                      className={cn(
+                        "inline-flex items-center rounded-full px-2 py-0.5 text-xs leading-4 font-semibold whitespace-nowrap",
+                        row.type === "VOID"
+                          ? "bg-badge-error-background text-badge-error-text"
+                          : "bg-badge-warning-background text-badge-warning-text",
+                      )}
+                    >
+                      {row.type}
+                    </span>,
+                  ),
+                  field(row.tender),
+                  field(money(asNumber(row.amount)), "right", amountClass(asNumber(row.amount), true)),
+                  field(row.by),
+                  field(row.approved_by),
+                  field(row.terminal),
+                ],
+              })),
+              {
+                key: "return-total",
+                total: true,
+                cells: [
+                  field(" "),
+                  field(" "),
+                  field("Total"),
+                  field(" "),
+                  field(money(returnTotal), "right", amountClass(returnTotal)),
+                  field(" "),
+                  field(" "),
+                  field(" "),
+                ],
+              },
+            ]}
+          />
+        </Section>
 
-        <ReportCard title="7. Discount summary" className="min-w-0">
-          <DenseTable
+        <Section title="7. Discount summary" className="min-w-0">
+          <ReportTable
             minWidth="36rem"
             head={[
               { label: "#" },
@@ -351,40 +638,35 @@ export default function ShiftEndReportView({ shiftId }: { shiftId: string }) {
               { label: "Amount", align: "right" },
               { label: "After", align: "right" },
             ]}
-          >
-            {shiftDiscounts.map((row) => (
-              <tr key={`${row.no}-${row.check}`}>
-                <Td>{row.no}</Td>
-                <Td className="font-medium text-text-primary">{row.check}</Td>
-                <Td>{row.name}</Td>
-                <Td>{row.reason}</Td>
-                <Td align="right" className={amountClass(row.before)}>
-                  {money(row.before)}
-                </Td>
-                <Td align="right" className={amountClass(row.amount)}>
-                  {money(row.amount)}
-                </Td>
-                <Td align="right" className={amountClass(row.after)}>
-                  {money(row.after)}
-                </Td>
-              </tr>
-            ))}
-            <TotalRow>
-              <Td> </Td>
-              <Td> </Td>
-              <Td>Total</Td>
-              <Td> </Td>
-              <Td align="right">{money(shiftDiscountTotal.before)}</Td>
-              <Td
-                align="right"
-                className={amountClass(shiftDiscountTotal.amount)}
-              >
-                {money(shiftDiscountTotal.amount)}
-              </Td>
-              <Td align="right">{money(shiftDiscountTotal.after)}</Td>
-            </TotalRow>
-          </DenseTable>
-        </ReportCard>
+            rows={[
+              ...shift.discounts.map((row) => ({
+                key: `${row.no}-${row.check}`,
+                cells: [
+                  field(row.no),
+                  field(row.check, "left", "font-medium text-text-primary"),
+                  field(row.name),
+                  field(row.reason),
+                  field(money(asNumber(row.before)), "right", amountClass(asNumber(row.before))),
+                  field(money(asNumber(row.amount)), "right", amountClass(asNumber(row.amount))),
+                  field(money(asNumber(row.after)), "right", amountClass(asNumber(row.after))),
+                ],
+              })),
+              {
+                key: "discount-total",
+                total: true,
+                cells: [
+                  field(" "),
+                  field(" "),
+                  field("Total"),
+                  field(" "),
+                  field(money(discountTotal.before), "right"),
+                  field(money(discountTotal.amount), "right", amountClass(discountTotal.amount)),
+                  field(money(discountTotal.after), "right"),
+                ],
+              },
+            ]}
+          />
+        </Section>
       </div>
     </div>
   );

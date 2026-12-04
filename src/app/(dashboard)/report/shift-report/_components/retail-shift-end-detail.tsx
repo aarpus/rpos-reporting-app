@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { LuUpload } from "react-icons/lu";
 import { useQuery } from "@tanstack/react-query";
 import { notFound } from "next/navigation";
+import { ReportSkeleton } from "../../_components/report-skeleton";
 import {
   decorateShiftLines,
   formatShiftStamp,
@@ -183,9 +184,10 @@ export default function RetailShiftEndDetail({ id }: { id: string }) {
 
   if (report.isSuccess && !shift) notFound();
   if (!shift) {
+    if (!report.error) return <ReportSkeleton />;
     return (
-      <div className="px-4 py-4 text-sm text-text-secondary sm:px-6">
-        {report.error ? report.error.message : "Loading shift."}
+      <div className="px-4 py-4 text-sm text-error-500 sm:px-6" role="alert">
+        {report.error.message}
       </div>
     );
   }
