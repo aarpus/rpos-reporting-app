@@ -18,6 +18,8 @@ Use Node **24.x** (`package.json` engines), npm and PostgreSQL for application d
 
 Do not use this disposable schema-push path as a production migration strategy. The legacy `db:migrate` command runs only `database/001-auth.sql`, which creates the older UUID auth tables and no current store/reporting subsystem.
 
+LAN development (2026-12-24): `next.config.ts` allows the development hostname `192.168.1.151` through `allowedDevOrigins`. Restart `npm run dev` after changing this setting and reload the browser at `http://192.168.1.151:3000/auth`. If the machine's LAN IP changes, update this explicit entry. This permits development assets/HMR only; it does not grant authentication or store access. If authentication still fails, inspect the `/api/auth/` response and server error separately; the HMR warning alone does not establish a credentials or database failure. `AUTH_URL` pins Auth.js's canonical origin, so keep it aligned with the intended test origin when investigating origin/redirect problems.
+
 ## Environment inventory (names only)
 
 | Variable/binding | Consumer and purpose |

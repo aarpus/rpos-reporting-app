@@ -27,7 +27,7 @@ const RETAIL_QUICK_REPORTS: NavigationItem[] = [
     url: "/report/shift-report",
   },
   {
-    title: "Day-End Report",
+    title: "Day End Report",
     icon: <CalendarIcon />,
     url: "/report/day-end-report",
   },

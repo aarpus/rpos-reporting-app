@@ -133,9 +133,8 @@ export function storedRestaurantShift(record: Record<string, unknown>): Restaura
   };
 }
 
-function shiftValues(storeCode: string, shift: RestaurantShiftReport) {
+function shiftValues(shift: RestaurantShiftReport) {
   return [
-    storeCode,
     shift.shift_id,
     shift.shift_code,
     shift.station_code,
@@ -170,8 +169,8 @@ export async function syncRestaurantShift(db: Pick<Client, "query">, scope: Repo
       shiftId,
     ]);
     const existingResult = await db.query(
-      `SELECT ${shiftColumns} FROM ${shiftTable(scope.schemaName)} WHERE "store_id" = $1 AND "shift_id" = $2::bigint FOR UPDATE`,
-      [scope.storeCode, shiftId],
+      `SELECT ${shiftColumns} FROM ${shiftTable(scope.schemaName)} WHERE "shift_id" = $1::bigint FOR UPDATE`,
+      [shiftId],
     );
     if ((existingResult.rowCount ?? 0) > 1) throw new ReportingError("shift_id is already duplicated in this store.", 409);
     const existing = existingResult.rowCount ? storedRestaurantShift(existingResult.rows[0] as Record<string, unknown>) : null;
@@ -179,27 +178,27 @@ export async function syncRestaurantShift(db: Pick<Client, "query">, scope: Repo
       await db.query("COMMIT");
       return { status: "duplicate", request_id: snapshot.request_id, shift_id: shiftId };
     }
-    const values = shiftValues(scope.storeCode, snapshot.shift);
+    const values = shiftValues(snapshot.shift);
     if (existing) {
       const result = await db.query(
         `UPDATE ${shiftTable(scope.schemaName)} SET
-          "shift_code" = $3, "station_code" = $4, "station_name" = $5, "business_date" = $6::date,
-          "batchid" = $7::bigint, "batch_code" = $8, "shift_start" = $9::timestamptz, "shift_end" = $10::timestamptz,
-          "status" = $11, "summary" = $12::jsonb, "department_sales" = $13::jsonb, "cash_audit" = $14::jsonb,
-          "card_payments" = $15::jsonb, "return_void_trans" = $16::jsonb, "discounts" = $17::jsonb, "void_items" = $18::jsonb
-         WHERE "store_id" = $1 AND "shift_id" = $2::bigint`,
+          "shift_code" = $2, "station_code" = $3, "station_name" = $4, "business_date" = $5::date,
+          "batchid" = $6::bigint, "batch_code" = $7, "shift_start" = $8::timestamptz, "shift_end" = $9::timestamptz,
+          "status" = $10, "summary" = $11::jsonb, "department_sales" = $12::jsonb, "cash_audit" = $13::jsonb,
+          "card_payments" = $14::jsonb, "return_void_trans" = $15::jsonb, "discounts" = $16::jsonb, "void_items" = $17::jsonb
+         WHERE "shift_id" = $1::bigint`,
         values,
       );
       if (result.rowCount !== 1) throw new ReportingError("Restaurant shift update did not match one record.", 409);
     } else {
       await db.query(
         `INSERT INTO ${shiftTable(scope.schemaName)} (
-          "store_id", "shift_id", "shift_code", "station_code", "station_name", "business_date",
+          "shift_id", "shift_code", "station_code", "station_name", "business_date",
           "batchid", "batch_code", "shift_start", "shift_end", "status", "summary", "department_sales",
           "cash_audit", "card_payments", "return_void_trans", "discounts", "void_items"
         ) VALUES (
-          $1, $2::bigint, $3, $4, $5, $6::date, $7::bigint, $8, $9::timestamptz, $10::timestamptz, $11,
-          $12::jsonb, $13::jsonb, $14::jsonb, $15::jsonb, $16::jsonb, $17::jsonb, $18::jsonb
+          $1::bigint, $2, $3, $4, $5::date, $6::bigint, $7, $8::timestamptz, $9::timestamptz, $10,
+          $11::jsonb, $12::jsonb, $13::jsonb, $14::jsonb, $15::jsonb, $16::jsonb, $17::jsonb
         )`,
         values,
       );

@@ -15,7 +15,7 @@ import {
   type RetailDayEndTax,
 } from "./retail-day-end-data";
 import { ReportSkeleton } from "../../_components/report-skeleton";
-import { formatShiftStamp, formatShiftTitle } from "../../shift-report/_components/retail-shift-data";
+import { formatShiftTitle } from "../../shift-report/_components/retail-shift-data";
 import { sumDayEndPeriod } from "./sum-day-end-period";
 
 const printStyles = `
@@ -122,7 +122,13 @@ function Lines({ rows }: { rows: RetailDayEndLine[] }) {
   );
 }
 
-function AmountTable({ rows, total }: { rows: RetailDayEndLine[]; total: string }) {
+function AmountTable({
+  rows,
+  total,
+}: {
+  rows: RetailDayEndLine[];
+  total: string;
+}) {
   return (
     <table className="w-full text-sm">
       <thead className="bg-background-gray-secondary_alt_2 text-xs text-text-secondary">
@@ -133,9 +139,14 @@ function AmountTable({ rows, total }: { rows: RetailDayEndLine[]; total: string 
       </thead>
       <tbody>
         {rows.map((row, index) => (
-          <tr key={`${row.label}-${index}`} className="border-t border-card-border">
+          <tr
+            key={`${row.label}-${index}`}
+            className="border-t border-card-border"
+          >
             <td className="px-4 py-2 text-text-secondary">{row.label}</td>
-            <td className="px-4 py-2 text-right tabular-nums text-text-primary">{row.value}</td>
+            <td className="px-4 py-2 text-right tabular-nums text-text-primary">
+              {row.value}
+            </td>
           </tr>
         ))}
         <tr className="border-t border-card-border font-semibold">
@@ -211,31 +222,33 @@ function DepartmentTable({
             </tr>
           ))}
           {total ? (
-          <tr className="border-t border-card-border font-semibold text-text-primary">
-            <td className={bodyCell} />
-            <td className={cn(bodyCell, "text-text-primary")}>{total.name}</td>
-            <td className={cn(bodyCell, "text-right text-text-primary")}>
-              {total.quantity}
-            </td>
-            <td className={cn(bodyCell, "text-right text-text-primary")}>
-              {total.discountAmount}
-            </td>
-            <td className={cn(bodyCell, "text-right text-text-primary")}>
-              {total.discountPercent}
-            </td>
-            <td className={cn(bodyCell, "text-right text-text-primary")}>
-              {total.subTotal}
-            </td>
-            <td className={cn(bodyCell, "text-right text-text-primary")}>
-              {total.tax}
-            </td>
-            <td className={cn(bodyCell, "text-right text-text-primary")}>
-              {total.total}
-            </td>
-            <td className={cn(bodyCell, "text-right text-text-primary")}>
-              {total.share}
-            </td>
-          </tr>
+            <tr className="border-t border-card-border font-semibold text-text-primary">
+              <td className={bodyCell} />
+              <td className={cn(bodyCell, "text-text-primary")}>
+                {total.name}
+              </td>
+              <td className={cn(bodyCell, "text-right text-text-primary")}>
+                {total.quantity}
+              </td>
+              <td className={cn(bodyCell, "text-right text-text-primary")}>
+                {total.discountAmount}
+              </td>
+              <td className={cn(bodyCell, "text-right text-text-primary")}>
+                {total.discountPercent}
+              </td>
+              <td className={cn(bodyCell, "text-right text-text-primary")}>
+                {total.subTotal}
+              </td>
+              <td className={cn(bodyCell, "text-right text-text-primary")}>
+                {total.tax}
+              </td>
+              <td className={cn(bodyCell, "text-right text-text-primary")}>
+                {total.total}
+              </td>
+              <td className={cn(bodyCell, "text-right text-text-primary")}>
+                {total.share}
+              </td>
+            </tr>
           ) : null}
         </tbody>
       </table>
@@ -284,20 +297,22 @@ function TaxTable({
             </tr>
           ))}
           {total ? (
-          <tr className="border-t border-card-border font-semibold text-text-primary">
-            <td className={cn(bodyCell, "text-text-primary")}>{total.name}</td>
-            <td className={cn(bodyCell, "text-right text-text-primary")}>
-              {total.quantity}
-            </td>
-            <td className={bodyCell} />
-            <td className={bodyCell} />
-            <td className={cn(bodyCell, "text-right text-text-primary")}>
-              {total.tax}
-            </td>
-            <td className={cn(bodyCell, "text-right text-text-primary")}>
-              {total.share}
-            </td>
-          </tr>
+            <tr className="border-t border-card-border font-semibold text-text-primary">
+              <td className={cn(bodyCell, "text-text-primary")}>
+                {total.name}
+              </td>
+              <td className={cn(bodyCell, "text-right text-text-primary")}>
+                {total.quantity}
+              </td>
+              <td className={bodyCell} />
+              <td className={bodyCell} />
+              <td className={cn(bodyCell, "text-right text-text-primary")}>
+                {total.tax}
+              </td>
+              <td className={cn(bodyCell, "text-right text-text-primary")}>
+                {total.share}
+              </td>
+            </tr>
           ) : null}
         </tbody>
       </table>
@@ -312,7 +327,10 @@ export type DayEndBatch = {
   end_date_time: string | null;
   status: "Open" | "Close";
   employeename: string | null;
-  department_sales: { rows: RetailDayEndDepartment[]; total: RetailDayEndDepartment | null };
+  department_sales: {
+    rows: RetailDayEndDepartment[];
+    total: RetailDayEndDepartment | null;
+  };
   sales_summary: RetailDayEndLine[];
   cash_status: RetailDayEndLine[];
   sales_breakdown: RetailDayEndLine[];
@@ -326,7 +344,12 @@ export type DayEndBatch = {
     openingCashbox: string;
     closingCashbox: string;
   }>;
-  employee_status: Array<{ name: string; clockIn: string; clockOut: string; total: string }>;
+  employee_status: Array<{
+    name: string;
+    clockIn: string;
+    clockOut: string;
+    total: string;
+  }>;
   miscellaneous: Array<{
     terminal: string;
     noSale: string;
@@ -366,7 +389,8 @@ export type DayEndPanelDetail = {
   promotions: DayEndBatch["promotion_summary"];
 };
 
-const boldLine = /^(net sales|tax paid|gross sales|no of transaction|total|available balance|sales total)\b/i;
+const boldLine =
+  /^(net sales|tax paid|gross sales|no of transaction|total|available balance|sales total)\b/i;
 
 function decorate(rows: RetailDayEndLine[]): RetailDayEndLine[] {
   return rows.map((row) => ({
@@ -424,7 +448,10 @@ export function RetailDayEndPanels({ detail }: { detail: DayEndPanelDetail }) {
         </Panel>
         <div className="space-y-4">
           <Panel title="Paid Out Detail">
-            <AmountTable rows={detail.paidOutRows} total={detail.paidOutTotal} />
+            <AmountTable
+              rows={detail.paidOutRows}
+              total={detail.paidOutTotal}
+            />
           </Panel>
           <Panel title="Paid In Detail">
             <AmountTable rows={detail.paidInRows} total={detail.paidInTotal} />
@@ -651,17 +678,26 @@ export default function RetailDayEndDetail({ id }: { id: string }) {
     enabled: Boolean(storeCode),
     queryFn: async ({ signal }): Promise<DayEndDetailResponse> => {
       const params = new URLSearchParams({ store_code: storeCode, id });
-      const response = await fetch(`/api/reporting/retail/day-end?${params}`, { signal, cache: "no-store" });
-      if (response.status === 404) return { timezone: selectedStore?.timezone ?? "UTC", batch: null };
-      const body = (await response.json()) as DayEndDetailResponse & { error?: string };
-      if (!response.ok) throw new Error(body.error ?? "Unable to load this batch.");
+      const response = await fetch(`/api/reporting/retail/day-end?${params}`, {
+        signal,
+        cache: "no-store",
+      });
+      if (response.status === 404)
+        return { timezone: selectedStore?.timezone ?? "UTC", batch: null };
+      const body = (await response.json()) as DayEndDetailResponse & {
+        error?: string;
+      };
+      if (!response.ok)
+        throw new Error(body.error ?? "Unable to load this batch.");
       return body;
     },
   });
   const batch = report.data?.batch;
   const timezone = report.data?.timezone ?? selectedStore?.timezone ?? "UTC";
   const detail = batch ? viewFromDayEnd(batch) : null;
-  const titleDate = batch ? formatShiftTitle(batch.end_date_time ?? batch.start_date_time, timezone) : "";
+  const titleDate = batch
+    ? formatShiftTitle(batch.end_date_time ?? batch.start_date_time, timezone)
+    : "";
   const [printedAt, setPrintedAt] = useState("");
 
   useEffect(() => {
@@ -693,30 +729,41 @@ export default function RetailDayEndDetail({ id }: { id: string }) {
     <div id="retail-day-end-print" className="min-h-full px-4 py-4 sm:px-6">
       <style>{printStyles}</style>
       <div className="retail-report-no-print mb-4 flex items-center justify-between gap-3">
-        <Button appearance="outline" size="sm" className="w-fit gap-1.5" onPress={() => router.push("/report/day-end-report")}>
+        <Button
+          appearance="outline"
+          size="sm"
+          className="w-fit gap-1.5"
+          onPress={() => router.push("/report/day-end-report")}
+        >
           <ArrowLeft />
           Back
         </Button>
-        <Button appearance="outline" size="sm" className="w-fit gap-1.5" onPress={exportPdf}>
+        <Button
+          appearance="outline"
+          size="sm"
+          className="w-fit gap-1.5"
+          onPress={exportPdf}
+        >
           <LuUpload />
           Export
         </Button>
       </div>
       <div className="border border-card-border rounded-lg py-4 px-2">
-        <p className="text-center text-sm font-semibold tracking-wide text-text-primary uppercase">{selectedStore?.storeCode}</p>
+        <p className="text-center text-sm font-semibold tracking-wide text-text-primary uppercase">
+          {selectedStore?.storeCode}
+        </p>
         <div className="shift-title-bar mt-3 bg-text-primary px-4 py-2 text-center text-sm font-semibold tracking-wide text-card-surface-area">
           DAY END REPORT {titleDate}
         </div>
         <div className="mt-3 flex flex-col gap-1 text-sm text-text-secondary sm:flex-row sm:items-center sm:justify-between">
+          <p>Printed: {printedAt}</p>
           <p>
-            Batch #{batch.batch_number} · {formatShiftStamp(batch.start_date_time, timezone)}
-            {batch.end_date_time ? ` to ${formatShiftStamp(batch.end_date_time, timezone)}` : ""} · {batch.status}
-          </p>
-          <p>
-            Employee Name: <span className="font-medium text-text-primary">{detail.employeeName}</span>
+            Employee Name:{" "}
+            <span className="font-medium text-text-primary">
+              {detail.employeeName}
+            </span>
           </p>
         </div>
-        <p className="mt-1 text-sm text-text-secondary">Printed: {printedAt}</p>
       </div>
       <RetailDayEndPanels detail={detail} />
     </div>
@@ -728,7 +775,10 @@ export function RetailPeriodSummary({ rows }: { rows: DayEndBatch[] }) {
   return (
     <div className="space-y-4">
       <Panel title="Department Sales Detail">
-        <DepartmentTable rows={summary.departments} total={summary.departmentTotal} />
+        <DepartmentTable
+          rows={summary.departments}
+          total={summary.departmentTotal}
+        />
       </Panel>
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <section className="overflow-hidden rounded-lg border border-card-border bg-card-surface-area">

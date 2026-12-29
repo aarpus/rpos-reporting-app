@@ -11,6 +11,12 @@ export { RetailReportingTablesError, StoreReportingSetupError };
 type CreatedStoreRow = {
   store_code: string;
   name: string;
+  address: string;
+  city: string;
+  state: string;
+  zipcode: string;
+  phone: string;
+  fax: string;
   timezone: string;
   store_type: "RESTAURANT" | "RETAIL";
   active: boolean;
@@ -36,11 +42,22 @@ export async function createStoreWithReporting(
     const ddl = await loadReportingDdl(input.storeType);
     const result = await db.query<CreatedStoreRow>(
       `
-      INSERT INTO public.stores (store_code, name, timezone, store_type, updated_at)
-      VALUES ($1, $2, $3, $4::"StoreType", NOW())
-      RETURNING store_code, name, timezone, store_type, active, created_at, updated_at,
+      INSERT INTO public.stores (store_code, name, timezone, store_type, address, city, state, zipcode, phone, fax, updated_at)
+      VALUES ($1, $2, $3, $4::"StoreType", $5, $6, $7, $8, $9, $10, NOW())
+      RETURNING store_code, name, timezone, store_type, address, city, state, zipcode, phone, fax, active, created_at, updated_at,
                 0::int AS assigned_user_count`,
-      [input.storeCode, input.name, input.timezone, input.storeType],
+      [
+        input.storeCode,
+        input.name,
+        input.timezone,
+        input.storeType,
+        input.address ?? "",
+        input.city ?? "",
+        input.state ?? "",
+        input.zipcode ?? "",
+        input.phone ?? "",
+        input.fax ?? "",
+      ],
     );
     await db.query(
       "SELECT public.provision_store_reporting($1::text, $2::text)",

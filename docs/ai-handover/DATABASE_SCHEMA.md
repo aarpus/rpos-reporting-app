@@ -26,20 +26,19 @@ erDiagram
   tbl_rpt_order ||--o{ tbl_rpt_payment : paid_by
   tbl_rpt_payment ||--o{ tbl_rpt_card_payment : attempts
   reporting_stores ||--o{ tbl_rpt_batch : batches
-  reporting_stores ||--o{ tbl_rpt_shift : shifts
 ```
 
 Diagram edges summarize ownership; exact FK actions, composite keys and fields are cataloged below. Public Store is globally identified by unique immutable `store_code`; integer `id` is internal to current Prisma. Legacy customer_id is optional and retained. There is no current customer-login membership or customer-scoped authorization model.
 
 `store_reporting_schemas` maps each store to unique schema name and version. New naming is `store_` plus lowercased store code with non `[a-z0-9_]` characters replaced by `_`; suffix 1–57. Existing hash-based mappings are preserved. The provisioning function returns an existing version-1 mapping without renaming it. Only trusted backend/provisioning roles should execute schema DDL; function is invoker-security with controlled search_path and revoked PUBLIC execution.
 
-Each reporting schema has `reporting_stores` with one store_code constrained to that store and FK to public stores. Order/item/payment/card rows reference membership and natural parent codes. Batch rows reference the same membership and are shared across orders by `batch_code`; they are not children of one order. `tbl_rpt_shift` is the restaurant shift-end report. Its `store_id` stores the signed store code and references `reporting_stores`. Its natural key is `shift_id`. Report section arrays live in jsonb. Source POS IDs (`order_id`, `batch_id`, and the other source ids) are nullable bigint attributes, not the report primary keys. Report IDs are server-generated bigserial. Decimal money/quantity uses numeric(18,2); timestamp fields use timestamptz(6); business_date is a POS-supplied date. Batch flags `isactive` and `isbatchclose` are smallint. Shift `status` is `Open` or `Close`.
+Each reporting schema has `reporting_stores` with one store_code constrained to that store and FK to public stores. Order/item/payment/card rows reference membership and natural parent codes. Batch rows reference the same membership and are shared across orders by `batch_code`; they are not children of one order. `tbl_rpt_shift` is the restaurant shift-end report. It has no `store_id`; the schema already belongs to one store. Its natural key is `shift_id`. `tbl_rpt_day_end` is the restaurant day-end snapshot and also has no `store_id`, foreign key, or unique key. Its write path locks and upserts by `batch_id`. Restaurant Week End and Month End read these rows by `business_date` and do not write the table. Day-end `status` is `OPEN` or `CLOSED`. Report section arrays live in jsonb. Source POS IDs (`order_id`, `batch_id`, and the other source ids) are nullable bigint attributes, not the report primary keys. Report IDs are server-generated bigserial. Decimal money/quantity uses numeric(18,2); timestamp fields use timestamptz(6); business_date is a POS-supplied date. Batch flags `isactive` and `isbatchclose` are smallint. Shift `status` is `Open` or `Close`.
 
 ## Keys, constraints and indexes
 
 Public Prisma models below include their exact `@id`, `@unique`, `@@unique`, indexes, defaults, field mappings and relation actions. Important unique business keys are normalized user email, user/store access, preference user/store/type, event store/eventId, notification user/event, subscription endpoint, credential store/keyId, store code and schema name. Cascade deletes cover user-owned records; event store, notification type and schema store references restrict deletion. The SQL history also creates lowercase-email and canonical-store checks that Prisma syntax does not represent.
 
-Reporting orders have UNIQUE(store_code,order_code). Items/payments/cards respectively have UNIQUE(store_code,order_item_code/payment_code/card_payment_code). Batches have UNIQUE(store_code,batch_code). Shifts have UNIQUE(store_id,shift_id). Shift `batch_code` is required text and does not reference `tbl_rpt_batch`. `sync_master_requests` stores batch receipts and is separate from order `sync_requests`. Payments also have UNIQUE(store_code,order_code,payment_code); cards use that triple FK, preventing linkage to a payment in another order. Child/order FKs use DELETE RESTRICT; reconciliation removes dependants explicitly. Order source_revision has CHECK >0. sync_requests has primary key `(store_code,request_id)`, result CHECK accepted/duplicate/stale, and received_at; it is not a foreign-key child of orders.
+Reporting orders have UNIQUE(store_code,order_code). Items/payments/cards respectively have UNIQUE(store_code,order_item_code/payment_code/card_payment_code). Batches have UNIQUE(store_code,batch_code). Shifts have no unique or foreign key; the write path locks and upserts by `shift_id`. Shift `batch_code` is required text and does not reference `tbl_rpt_batch`. `tbl_rpt_day_end` has a primary key only; the write path locks and upserts by `batch_id`, and more than one row with that id returns 409. `sync_master_requests` stores batch receipts and is separate from order `sync_requests`. Payments also have UNIQUE(store_code,order_code,payment_code); cards use that triple FK, preventing linkage to a payment in another order. Child/order FKs use DELETE RESTRICT; reconciliation removes dependants explicitly. Order source_revision has CHECK >0. sync_requests has primary key `(store_code,request_id)`, result CHECK accepted/duplicate/stale, and received_at; it is not a foreign-key child of orders.
 
 Indexes: each report table `(store_code,business_date)`; children also `(store_code,order_code)`; sync requests `(store_code,received_at DESC)`. Current transaction filters read created_at and there is no corresponding explicit created_at index in the reporting DDL; assess scale before adding indexes.
 
@@ -55,7 +54,7 @@ Indexes: each report table `(store_code,business_date)`; children also `(store_c
 | `20261014000000_reporting_batch_shift` | Adds `employee_name` and `station_name`, creates per-store batch and shift tables, and replaces provisioning; reporting version stays 1 |
 | `20261026000000_store_type` | Adds `stores.store_type` (`RESTAURANT` or `RETAIL`, default `RESTAURANT`) and replaces provisioning so the application supplies the table SQL |
 
-`public.stores.store_type` is chosen only when the store is created. Restaurant provisioning reads `database/reporting/restaurant/001-tables.sql`, creates the nine reporting tables, optionally copies matching legacy customer's four report tables and receipts for the selected store, preserves report IDs/revisions/timestamps, resets serial sequences, then registers version 1. Legacy copy selects only columns that exist in both schemas and runs only for restaurant stores. Retail provisioning runs `database/reporting/retail/001-tables.sql` inside the new schema and does not create restaurant tables. That file currently creates only `tbl_shift_end_report`, `tbl_day_end_report`, `tbl_transaction_journal_report`, `tbl_creditcard_detail`, `tbl_monthly_sales_tax`, `tbl_invoice_report`, `tbl_noupc_detail`, and `tbl_dashboard_day`. `tbl_dashboard_day` stores one dashboard batch row: counts are `bigint`, money is `numeric(18,2)`, and the two inventory quantities are `numeric(18,0)`. Existing retail schemas get that table from `database/reporting/retail/upgrades/002-dashboard-day.sql`. `POST /api/pos/reporting/retail/dashboard-day` inserts a row when `batch_id` is new and updates that row on every later call. The retail home page reads it through `GET /api/reporting/retail/dashboard-day` and sums every batch for the selected `business_date`. That same response lists Sales Detail from `tbl_day_end_report` when the store-local `start_date_time` is the selected date, using `department_sales.total`, a seven-day Sales Trend from `sales_summary`, the last seven days of `tbl_invoice_report` for Invoices (`invoice_no`, `supplier_name`, `qty`, `amount`), and every invoice whose `po_id` is `0` for Invoice Payment Reminder (`due_date`, `supplier_name`, `vendorno`, `amount`). It does not create checkout or the older retail mirror tables, and this change does not drop those tables from schemas that already have them. Already provisioned retail schemas do not receive these report tables until they are added there. `POST /api/pos/reporting/retail/shift` writes `tbl_shift_end_report` by `shiftid`. `POST /api/pos/reporting/retail/day-end-report` writes `tbl_day_end_report` by `batchid`. Week End and Month End select those rows by `start_date_time` and `end_date_time`. `POST /api/pos/reporting/retail/transaction-journal` writes `tbl_transaction_journal_report` by `transactionid`. List amounts are exact strings. `lines`, `credit_card`, and `paid_by_amounts` are jsonb. The retail Transaction Journal list, eye detail, and print detail read that table. `POST /api/pos/reporting/retail/credit-card-transaction` writes `tbl_creditcard_detail` by `transactionid`. `tender` is `credit`, `debit`, or `external`. Amount is `numeric(14,2)`. The credit-card list and detail read that table. `POST /api/pos/reporting/retail/monthly-sales-tax` writes `tbl_monthly_sales_tax` by `report_month`. `columns` and `rows` are jsonb. The monthly sales and tax screen reads that grid and adds a Total row. `POST /api/pos/reporting/retail/invoice` writes `tbl_invoice_report` by `invoiceid` and `invoice_type`. Header amounts are `numeric(14,2)`. Line tables and the log are jsonb. The invoice list and detail screens read that row. `po_id` (`varchar`), `due_date` (`timestamp`), `ispaid` (`boolean`), `vendorno` (`varchar`), `amount` (`numeric(18,2)`), and `qty` (`numeric(18,2)`) are nullable columns on that table. The invoice write stores them: `po_id` and `vendorno` are strings of at most 100 characters, `due_date` is a UTC timestamp, `ispaid` is a boolean, and `amount` and `qty` are `numeric(18,2)`. Existing retail schemas get the payment columns from `database/reporting/retail/upgrades/001-invoice-report-payment-columns.sql` and `qty` from `database/reporting/retail/upgrades/003-invoice-report-qty.sql`. `POST /api/pos/reporting/retail/no-upc-detail` writes `tbl_noupc_detail` by transaction number, product name, and transaction time. The NoUPC screen groups those lines by department and adds a Sub Total. A later column is added by editing the type's `001-tables.sql` for new stores and adding `database/reporting/<type>/upgrades/NNN-description.sql` for stores that already exist. `database/reporting/legacy-customer-001.sql` is the older customer DDL template; new writes do not use that scope. Installer reuses tracked SQL with idempotent registry/function creation and applies naming, batch/shift, and store-type SQL. `provision_store_reporting(text, text)` executes the supplied DDL. Public import reads the four order `public.tbl_rpt_*` tables, validates complete snapshots, converts naive timestamps in store timezone and syncs with revision 1. It leaves source data intact and can conflict with previously imported changed content.
+`public.stores.store_type` is chosen only when the store is created. Restaurant provisioning reads `database/reporting/restaurant/001-tables.sql`, creates the twelve reporting tables, including `tbl_rpt_day_end`, `tbl_rpt_employee_clock`, and `tbl_rpt_transaction_detail`. Existing restaurant schemas get the day-end table, and lose `tbl_rpt_shift.store_id` plus its foreign and unique keys, from `database/reporting/restaurant/upgrades/001-day-end.sql`. Existing restaurant schemas get `tbl_rpt_employee_clock` from `database/reporting/restaurant/upgrades/003-employee-clock.sql`. Existing restaurant schemas get `tbl_rpt_transaction_detail` from `database/reporting/restaurant/upgrades/004-transaction-detail.sql`. Provisioning optionally copies matching legacy customer's four report tables and receipts for the selected store, preserves report IDs/revisions/timestamps, resets serial sequences, then registers version 1. Legacy copy selects only columns that exist in both schemas and runs only for restaurant stores. Retail provisioning runs `database/reporting/retail/001-tables.sql` inside the new schema and does not create restaurant tables. That file currently creates only `tbl_shift_end_report`, `tbl_day_end_report`, `tbl_transaction_journal_report`, `tbl_creditcard_detail`, `tbl_monthly_sales_tax`, `tbl_invoice_report`, `tbl_noupc_detail`, and `tbl_dashboard_day`. `tbl_dashboard_day` stores one dashboard batch row: counts are `bigint`, money is `numeric(18,2)`, and the two inventory quantities are `numeric(18,0)`. Existing retail schemas get that table from `database/reporting/retail/upgrades/002-dashboard-day.sql`. `POST /api/pos/reporting/retail/dashboard-day` inserts a row when `batch_id` is new and updates that row on every later call. The retail home page reads it through `GET /api/reporting/retail/dashboard-day` and sums every batch for the selected `business_date`. That same response lists Sales Detail from `tbl_day_end_report` when the store-local `start_date_time` is the selected date, using `department_sales.total`, a seven-day Sales Trend from `sales_summary`, the last seven days of `tbl_invoice_report` for Invoices (`invoice_no`, `supplier_name`, `qty`, `amount`), and every invoice whose `po_id` is `0` for Invoice Payment Reminder (`due_date`, `supplier_name`, `vendorno`, `amount`). It does not create checkout or the older retail mirror tables, and this change does not drop those tables from schemas that already have them. Already provisioned retail schemas do not receive these report tables until they are added there. `POST /api/pos/reporting/retail/shift` writes `tbl_shift_end_report` by `shiftid`. `POST /api/pos/reporting/retail/day-end-report` writes `tbl_day_end_report` by `batchid`. Week End and Month End select those rows by `start_date_time` and `end_date_time`. `POST /api/pos/reporting/retail/transaction-journal` writes `tbl_transaction_journal_report` by `transactionid`. List amounts are exact strings. `lines`, `credit_card`, and `paid_by_amounts` are jsonb. The retail Transaction Journal list, eye detail, and print detail read that table. `POST /api/pos/reporting/retail/credit-card-transaction` writes `tbl_creditcard_detail` by `transactionid`. `tender` is `credit`, `debit`, or `external`. Amount is `numeric(14,2)`. The credit-card list and detail read that table. `POST /api/pos/reporting/retail/monthly-sales-tax` writes `tbl_monthly_sales_tax` by `report_month`. `columns` and `rows` are jsonb. The monthly sales and tax screen reads that grid and adds a Total row. `POST /api/pos/reporting/retail/invoice` writes `tbl_invoice_report` by `invoiceid` and `invoice_type`. Header amounts are `numeric(14,2)`. Line tables and the log are jsonb. The invoice list and detail screens read that row. `po_id` (`varchar`), `due_date` (`timestamp`), `ispaid` (`boolean`), `vendorno` (`varchar`), `amount` (`numeric(18,2)`), and `qty` (`numeric(18,2)`) are nullable columns on that table. The invoice write stores them: `po_id` and `vendorno` are strings of at most 100 characters, `due_date` is a UTC timestamp, `ispaid` is a boolean, and `amount` and `qty` are `numeric(18,2)`. Existing retail schemas get the payment columns from `database/reporting/retail/upgrades/001-invoice-report-payment-columns.sql` and `qty` from `database/reporting/retail/upgrades/003-invoice-report-qty.sql`. `POST /api/pos/reporting/retail/no-upc-detail` writes `tbl_noupc_detail` by transaction number, product name, and transaction time. The NoUPC screen groups those lines by department and adds a Sub Total. A later column is added by editing the type's `001-tables.sql` for new stores and adding `database/reporting/<type>/upgrades/NNN-description.sql` for stores that already exist. `database/reporting/legacy-customer-001.sql` is the older customer DDL template; new writes do not use that scope. Installer reuses tracked SQL with idempotent registry/function creation and applies naming, batch/shift, and store-type SQL. `provision_store_reporting(text, text)` executes the supplied DDL. Public import reads the four order `public.tbl_rpt_*` tables, validates complete snapshots, converts naive timestamps in store timezone and syncs with revision 1. It leaves source data intact and can conflict with previously imported changed content.
 
 Do not infer production structure from migrations or Prisma alone. Inspect actual column types, constraints, mapping/version rows, migration ledger and privileges during an explicitly authorized database task. The store-type migration is in the tree; applying it to a database is a separate operation.
 
@@ -132,6 +131,12 @@ storeCode String @id @map("store_code") @db.VarChar(64)
 id        Int      @id @default(autoincrement()) @map("id")
   storeCode String   @unique @map("store_code") @db.VarChar(64)
   name      String   @db.VarChar(160)
+  address   String   @default("") @db.VarChar(500)
+  city      String   @default("") @db.VarChar(120)
+  state     String   @default("") @db.VarChar(120)
+  zipcode   String   @default("") @db.VarChar(20)
+  phone     String   @default("") @db.VarChar(40)
+  fax       String   @default("") @db.VarChar(40)
   timezone  String   @default("UTC") @db.VarChar(80)
   storeType StoreType @default(RESTAURANT) @map("store_type")
   active    Boolean  @default(true)
@@ -475,7 +480,7 @@ Natural record key: `batch_code`. Shared across orders. Database constraints/col
 
 ### Payload fields: tbl_rpt_shift
 
-Natural record key: `shift_id`. `store_id` is written from the signed store and is not accepted in the body. `id` and `created_at` are server-managed.
+Natural record key: `shift_id`. The signed store selects the schema; the row does not store `store_id`. `id` and `created_at` are server-managed.
 
 | Column | Kind | Required in payload | Max length | Missing default |
 | --- | --- | --- | --- | --- |
@@ -721,7 +726,6 @@ CREATE INDEX tbl_rpt_batch_store_code_idx ON __SCHEMA__.tbl_rpt_batch(store_code
 
 CREATE TABLE __SCHEMA__.tbl_rpt_shift (
     id bigserial PRIMARY KEY,
-    store_id varchar(64) NOT NULL,
     shift_id bigint NOT NULL,
     shift_code varchar(100),
     station_code varchar(50),
@@ -740,11 +744,82 @@ CREATE TABLE __SCHEMA__.tbl_rpt_shift (
     discounts jsonb NOT NULL DEFAULT '[]'::jsonb,
     void_items jsonb NOT NULL DEFAULT '[]'::jsonb,
     created_at timestamptz(6) NOT NULL DEFAULT now(),
-    UNIQUE (store_id, shift_id),
-    CHECK (status IN ('Open', 'Close')),
-    FOREIGN KEY (store_id) REFERENCES __SCHEMA__.reporting_stores(store_code) ON DELETE RESTRICT
+    CHECK (status IN ('Open', 'Close'))
 );
 CREATE INDEX tbl_rpt_shift_business_date_idx ON __SCHEMA__.tbl_rpt_shift(business_date);
+
+CREATE TABLE __SCHEMA__.tbl_rpt_day_end (
+    id bigserial PRIMARY KEY,
+    batch_id bigint,
+    batch_code varchar(50) NOT NULL,
+    status varchar(20),
+    business_date date NOT NULL,
+    batch_start timestamptz(6),
+    batch_end timestamptz(6),
+    terminal_name varchar(500),
+    summary jsonb NOT NULL DEFAULT '{}'::jsonb,
+    department_sales jsonb NOT NULL DEFAULT '[]'::jsonb,
+    service_summary jsonb NOT NULL DEFAULT '[]'::jsonb,
+    tax_summary jsonb NOT NULL DEFAULT '[]'::jsonb,
+    tender_summary jsonb NOT NULL DEFAULT '[]'::jsonb,
+    tips_fees jsonb NOT NULL DEFAULT '[]'::jsonb,
+    card_summary jsonb NOT NULL DEFAULT '[]'::jsonb,
+    device_summary jsonb NOT NULL DEFAULT '[]'::jsonb,
+    cash_audit jsonb NOT NULL DEFAULT '[]'::jsonb,
+    rounding_adjustment jsonb NOT NULL DEFAULT '[]'::jsonb,
+    external_payment jsonb NOT NULL DEFAULT '[]'::jsonb,
+    gift_card_payment jsonb NOT NULL DEFAULT '[]'::jsonb,
+    gift_card_purchase jsonb NOT NULL DEFAULT '[]'::jsonb,
+    void_items jsonb NOT NULL DEFAULT '[]'::jsonb,
+    return_void_trans jsonb NOT NULL DEFAULT '[]'::jsonb,
+    discounts jsonb NOT NULL DEFAULT '[]'::jsonb,
+    employee_clock jsonb NOT NULL DEFAULT '[]'::jsonb,
+    menu_item_stock jsonb NOT NULL DEFAULT '[]'::jsonb,
+    created_at timestamptz(6) NOT NULL DEFAULT now()
+);
+CREATE INDEX tbl_rpt_day_end_business_date_idx ON __SCHEMA__.tbl_rpt_day_end(business_date);
+
+CREATE TABLE __SCHEMA__.tbl_rpt_employee_clock (
+    id bigserial PRIMARY KEY,
+    clock_id bigint NOT NULL,
+    business_date date NOT NULL,
+    employee_name varchar(100) NOT NULL,
+    status varchar(20) NOT NULL,
+    clock_in varchar(5) NOT NULL,
+    clock_out varchar(5),
+    total_break varchar(8) NOT NULL,
+    total_work varchar(8) NOT NULL,
+    total_tip numeric(18,2) NOT NULL DEFAULT 0,
+    breaks jsonb NOT NULL DEFAULT '[]'::jsonb,
+    created_at timestamptz(6) NOT NULL DEFAULT now()
+);
+CREATE INDEX tbl_rpt_employee_clock_business_date_idx ON __SCHEMA__.tbl_rpt_employee_clock(business_date);
+
+CREATE TABLE __SCHEMA__.tbl_rpt_transaction_detail (
+    id bigserial PRIMARY KEY,
+    transaction_id bigint NOT NULL,
+    business_date date NOT NULL,
+    transacted_at timestamptz(6) NOT NULL,
+    check_no varchar(50) NOT NULL,
+    subtotal numeric(18,2) NOT NULL,
+    tax numeric(18,2) NOT NULL,
+    discount numeric(18,2) NOT NULL,
+    gratuity numeric(18,2) NOT NULL,
+    fees numeric(18,2) NOT NULL,
+    tips numeric(18,2) NOT NULL,
+    total numeric(18,2) NOT NULL,
+    paid_by varchar(100) NOT NULL,
+    terminal_name varchar(100) NOT NULL,
+    cashier_name varchar(100) NOT NULL,
+    trans_type varchar(50) NOT NULL,
+    credit_card varchar(150) NOT NULL DEFAULT '',
+    department_code varchar(50) NOT NULL DEFAULT '',
+    department_name varchar(100) NOT NULL DEFAULT '',
+    items jsonb NOT NULL DEFAULT '[]'::jsonb,
+    payments jsonb NOT NULL DEFAULT '[]'::jsonb,
+    created_at timestamptz(6) NOT NULL DEFAULT now()
+);
+CREATE INDEX tbl_rpt_transaction_detail_business_date_idx ON __SCHEMA__.tbl_rpt_transaction_detail(business_date);
 
 CREATE TABLE __SCHEMA__.sync_requests (
     store_code varchar(64) NOT NULL REFERENCES __SCHEMA__.reporting_stores(store_code),
@@ -771,3 +846,7 @@ CREATE TABLE __SCHEMA__.sync_master_requests (
 );
 CREATE INDEX ON __SCHEMA__.sync_master_requests(store_code, received_at DESC);
 ```
+
+## Store contact fields (2026-12-24)
+
+`public.stores` now includes `address varchar(500)`, `city varchar(120)`, `state varchar(120)`, `zipcode varchar(20)`, `phone varchar(40)`, and `fax varchar(40)`, all NOT NULL DEFAULT empty string. These store-level metadata columns do not alter reporting schemas or identifiers. Existing stores receive blank values; create/edit admin APIs persist the fields. Apply only `prisma/migrations/20261224000000_store_contact_fields/migration.sql` as the standalone existing-table update. No live database update was performed. The integer/UUID migration-chain caveat still applies.

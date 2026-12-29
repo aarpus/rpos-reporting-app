@@ -217,7 +217,6 @@ CREATE INDEX tbl_rpt_batch_store_code_idx ON __SCHEMA__.tbl_rpt_batch(store_code
 
 CREATE TABLE __SCHEMA__.tbl_rpt_shift (
     id bigserial PRIMARY KEY,
-    store_id varchar(64) NOT NULL,
     shift_id bigint NOT NULL,
     shift_code varchar(100),
     station_code varchar(50),
@@ -236,11 +235,82 @@ CREATE TABLE __SCHEMA__.tbl_rpt_shift (
     discounts jsonb NOT NULL DEFAULT '[]'::jsonb,
     void_items jsonb NOT NULL DEFAULT '[]'::jsonb,
     created_at timestamptz(6) NOT NULL DEFAULT now(),
-    UNIQUE (store_id, shift_id),
-    CHECK (status IN ('Open', 'Close')),
-    FOREIGN KEY (store_id) REFERENCES __SCHEMA__.reporting_stores(store_code) ON DELETE RESTRICT
+    CHECK (status IN ('Open', 'Close'))
 );
 CREATE INDEX tbl_rpt_shift_business_date_idx ON __SCHEMA__.tbl_rpt_shift(business_date);
+
+CREATE TABLE __SCHEMA__.tbl_rpt_day_end (
+    id bigserial PRIMARY KEY,
+    batch_id bigint,
+    batch_code varchar(50) NOT NULL,
+    status varchar(20),
+    business_date date NOT NULL,
+    batch_start timestamptz(6),
+    batch_end timestamptz(6),
+    terminal_name varchar(500),
+    summary jsonb NOT NULL DEFAULT '{}'::jsonb,
+    department_sales jsonb NOT NULL DEFAULT '[]'::jsonb,
+    service_summary jsonb NOT NULL DEFAULT '[]'::jsonb,
+    tax_summary jsonb NOT NULL DEFAULT '[]'::jsonb,
+    tender_summary jsonb NOT NULL DEFAULT '[]'::jsonb,
+    tips_fees jsonb NOT NULL DEFAULT '[]'::jsonb,
+    card_summary jsonb NOT NULL DEFAULT '[]'::jsonb,
+    device_summary jsonb NOT NULL DEFAULT '[]'::jsonb,
+    cash_audit jsonb NOT NULL DEFAULT '[]'::jsonb,
+    rounding_adjustment jsonb NOT NULL DEFAULT '[]'::jsonb,
+    external_payment jsonb NOT NULL DEFAULT '[]'::jsonb,
+    gift_card_payment jsonb NOT NULL DEFAULT '[]'::jsonb,
+    gift_card_purchase jsonb NOT NULL DEFAULT '[]'::jsonb,
+    void_items jsonb NOT NULL DEFAULT '[]'::jsonb,
+    return_void_trans jsonb NOT NULL DEFAULT '[]'::jsonb,
+    discounts jsonb NOT NULL DEFAULT '[]'::jsonb,
+    employee_clock jsonb NOT NULL DEFAULT '[]'::jsonb,
+    menu_item_stock jsonb NOT NULL DEFAULT '[]'::jsonb,
+    created_at timestamptz(6) NOT NULL DEFAULT now()
+);
+CREATE INDEX tbl_rpt_day_end_business_date_idx ON __SCHEMA__.tbl_rpt_day_end(business_date);
+
+CREATE TABLE __SCHEMA__.tbl_rpt_employee_clock (
+    id bigserial PRIMARY KEY,
+    clock_id bigint NOT NULL,
+    business_date date NOT NULL,
+    employee_name varchar(100) NOT NULL,
+    status varchar(20) NOT NULL,
+    clock_in varchar(5) NOT NULL,
+    clock_out varchar(5),
+    total_break varchar(8) NOT NULL,
+    total_work varchar(8) NOT NULL,
+    total_tip numeric(18,2) NOT NULL DEFAULT 0,
+    breaks jsonb NOT NULL DEFAULT '[]'::jsonb,
+    created_at timestamptz(6) NOT NULL DEFAULT now()
+);
+CREATE INDEX tbl_rpt_employee_clock_business_date_idx ON __SCHEMA__.tbl_rpt_employee_clock(business_date);
+
+CREATE TABLE __SCHEMA__.tbl_rpt_transaction_detail (
+    id bigserial PRIMARY KEY,
+    transaction_id bigint NOT NULL,
+    business_date date NOT NULL,
+    transacted_at timestamptz(6) NOT NULL,
+    check_no varchar(50) NOT NULL,
+    subtotal numeric(18,2) NOT NULL,
+    tax numeric(18,2) NOT NULL,
+    discount numeric(18,2) NOT NULL,
+    gratuity numeric(18,2) NOT NULL,
+    fees numeric(18,2) NOT NULL,
+    tips numeric(18,2) NOT NULL,
+    total numeric(18,2) NOT NULL,
+    paid_by varchar(100) NOT NULL,
+    terminal_name varchar(100) NOT NULL,
+    cashier_name varchar(100) NOT NULL,
+    trans_type varchar(50) NOT NULL,
+    credit_card varchar(150) NOT NULL DEFAULT '',
+    department_code varchar(50) NOT NULL DEFAULT '',
+    department_name varchar(100) NOT NULL DEFAULT '',
+    items jsonb NOT NULL DEFAULT '[]'::jsonb,
+    payments jsonb NOT NULL DEFAULT '[]'::jsonb,
+    created_at timestamptz(6) NOT NULL DEFAULT now()
+);
+CREATE INDEX tbl_rpt_transaction_detail_business_date_idx ON __SCHEMA__.tbl_rpt_transaction_detail(business_date);
 
 CREATE TABLE __SCHEMA__.sync_requests (
     store_code varchar(64) NOT NULL REFERENCES __SCHEMA__.reporting_stores(store_code),

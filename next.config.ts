@@ -3,6 +3,7 @@ import path from "node:path";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ["192.168.1.151"],
   turbopack: {
     rules: {
       "*.sql": {

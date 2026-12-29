@@ -1,0 +1,89 @@
+[
+  {
+    "request_id": "restaurant-transaction-1",
+    "transaction_detail": {
+      "transaction_id": "1001",
+      "business_date": "2026-09-22",
+      "transacted_at": "2026-09-22T16:54:00+05:30",
+      "check_no": "12",
+      "subtotal": "42.00",
+      "tax": "3.36",
+      "discount": "0.00",
+      "gratuity": "2.00",
+      "fees": "1.00",
+      "tips": "5.00",
+      "total": "53.36",
+      "paid_by": "Visa",
+      "terminal_name": "REG1",
+      "cashier_name": "Acute POS",
+      "trans_type": "PAID",
+      "credit_card": "411111******1111",
+      "department_code": "FOOD",
+      "department_name": "Food",
+      "items": [
+        { "id": "1", "name": "Burger", "sku": "B01", "qty": "1", "amount": "28.00" },
+        { "id": "2", "name": "Fries", "sku": "F02", "qty": "1", "amount": "14.00" }
+      ],
+      "payments": [
+        { "id": "1", "method": "Visa", "amount": "53.36" }
+      ]
+    }
+  },
+  {
+    "request_id": "restaurant-transaction-2",
+    "transaction_detail": {
+      "transaction_id": "1002",
+      "business_date": "2026-09-22",
+      "transacted_at": "2026-09-22T18:10:00+05:30",
+      "check_no": "18",
+      "subtotal": "16.00",
+      "tax": "1.28",
+      "discount": "-2.00",
+      "gratuity": "0.00",
+      "fees": "0.00",
+      "tips": "0.00",
+      "total": "15.28",
+      "paid_by": "Cash",
+      "terminal_name": "REG2",
+      "cashier_name": "Bobby Patel",
+      "trans_type": "PAID",
+      "department_code": "DRINK",
+      "department_name": "Drinks",
+      "items": [
+        { "id": "1", "name": "Iced Tea", "sku": "D11", "qty": "2", "amount": "16.00" }
+      ],
+      "payments": [
+        { "id": "1", "method": "Cash", "amount": "15.28" }
+      ]
+    }
+  },
+  {
+    "request_id": "restaurant-transaction-3",
+    "transaction_detail": {
+      "transaction_id": "1003",
+      "business_date": "2026-09-22",
+      "transacted_at": "2026-09-22T19:05:00+05:30",
+      "check_no": "12",
+      "subtotal": "-28.00",
+      "tax": "-2.24",
+      "discount": "0.00",
+      "gratuity": "0.00",
+      "fees": "0.00",
+      "tips": "-1.00",
+      "total": "-31.24",
+      "paid_by": "Visa",
+      "terminal_name": "REG1",
+      "cashier_name": "Acute POS",
+      "trans_type": "RETURN",
+      "credit_card": "411111******1111",
+      "department_code": "FOOD",
+      "department_name": "Food",
+      "items": [
+        { "id": "1", "name": "Burger", "sku": "B01", "qty": "1", "amount": "-28.00" }
+      ],
+      "payments": [
+        { "id": "1", "method": "Visa", "amount": "-31.24" }
+      ]
+    }
+  }
+]

@@ -17,6 +17,7 @@ import { LuEye, LuFilter } from "react-icons/lu";
 import { addAmounts } from "../../day-end-report/_components/sum-day-end-period";
 import {
   RetailReportDateFilter,
+  todayRetailSingleDateFilter,
   type RetailAppliedDateFilter,
 } from "../../_components/retail-report-date-filter";
 import { ReportSkeleton } from "../../_components/report-skeleton";
@@ -313,8 +314,17 @@ export default function RetailTransactionJournalReport() {
     () => parseRetailJournalFilter(new URLSearchParams(listQuery)),
     [listQuery],
   );
+  const defaultApplied = useMemo<RetailJournalAppliedFilter>(
+    () => ({
+      date: todayRetailSingleDateFilter(selectedStore?.timezone),
+      transactionNo: "",
+    }),
+    [selectedStore?.timezone],
+  );
   const [syncedQuery, setSyncedQuery] = useState(listQuery);
-  const [applied, setApplied] = useState(urlApplied);
+  const [applied, setApplied] = useState<RetailJournalAppliedFilter | null>(
+    urlApplied ?? defaultApplied,
+  );
   const [printedAt, setPrintedAt] = useState("");
   const [printAllRows, setPrintAllRows] = useState(false);
 

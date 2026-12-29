@@ -12,6 +12,12 @@ import { createStoreWithReporting } from "@/lib/reporting/store-creation";
 type StoreRow = {
   store_code: string;
   name: string;
+  address: string;
+  city: string;
+  state: string;
+  zipcode: string;
+  phone: string;
+  fax: string;
   timezone: string;
   store_type: StoreType;
   active: boolean;
@@ -24,6 +30,12 @@ function toAdminStore(row: StoreRow): AdminStore {
   return {
     storeCode: row.store_code,
     name: row.name,
+    address: row.address,
+    city: row.city,
+    state: row.state,
+    zipcode: row.zipcode,
+    phone: row.phone,
+    fax: row.fax,
     timezone: row.timezone,
     storeType: row.store_type,
     active: row.active,
@@ -34,7 +46,7 @@ function toAdminStore(row: StoreRow): AdminStore {
 }
 
 const STORE_SELECT = `
-  SELECT s.store_code, s.name, s.timezone, s.store_type, s.active, s.created_at, s.updated_at,
+  SELECT s.store_code, s.name, s.timezone, s.store_type, s.address, s.city, s.state, s.zipcode, s.phone, s.fax, s.active, s.created_at, s.updated_at,
          COUNT(u.id)::int AS assigned_user_count
   FROM stores s
   LEFT JOIN store_access a ON a.store_code = s.store_code
@@ -44,7 +56,7 @@ const STORE_SELECT = `
 export async function listAdminStores(): Promise<AdminStore[]> {
   return withDb(async (db) => {
     const result = await db.query<StoreRow>(`${STORE_SELECT}
-      GROUP BY s.store_code, s.name, s.timezone, s.store_type, s.active, s.created_at, s.updated_at
+      GROUP BY s.store_code, s.name, s.timezone, s.store_type, s.address, s.city, s.state, s.zipcode, s.phone, s.fax, s.active, s.created_at, s.updated_at
       ORDER BY s.name, s.store_code`);
     return result.rows.map(toAdminStore);
   });
@@ -67,9 +79,15 @@ export async function updateStore(
       SET name = COALESCE($2, name),
           timezone = COALESCE($3, timezone),
           active = COALESCE($4, active),
+          address = COALESCE($5, address),
+          city = COALESCE($6, city),
+          state = COALESCE($7, state),
+          zipcode = COALESCE($8, zipcode),
+          phone = COALESCE($9, phone),
+          fax = COALESCE($10, fax),
           updated_at = NOW()
       WHERE store_code = $1
-      RETURNING store_code, name, timezone, store_type, active, created_at, updated_at,
+      RETURNING store_code, name, timezone, store_type, address, city, state, zipcode, phone, fax, active, created_at, updated_at,
         (SELECT COUNT(*)::int FROM store_access a
          JOIN auth_users u ON u.id = a.user_id AND u.role = 'USER'
          WHERE a.store_code = stores.store_code) AS assigned_user_count`,
@@ -78,6 +96,12 @@ export async function updateStore(
         input.name ?? null,
         input.timezone ?? null,
         input.active ?? null,
+        input.address ?? null,
+        input.city ?? null,
+        input.state ?? null,
+        input.zipcode ?? null,
+        input.phone ?? null,
+        input.fax ?? null,
       ],
     );
     return result.rows[0] ? toAdminStore(result.rows[0]) : null;

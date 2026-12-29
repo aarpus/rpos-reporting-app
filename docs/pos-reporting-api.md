@@ -145,9 +145,18 @@ are text up to 100 characters. The request limit is 1 MB and 2,000 rows per chil
 Post batches to `POST /api/pos/reporting/restaurant/batch`. A batch request is one
 object with `request_id`, `source_revision`, and `batch`. Post shift-end rows to
 `POST /api/pos/reporting/restaurant/shift`. A shift request is `{ request_id, shift }`
-and does not use `source_revision`. The signed store is stored as `store_id`. The
-upsert key is `shift_id`. A shift does not require a batch row. The order endpoint
-does not accept `batch` or `shift` objects. Order `batch_code` and `shift_code`
+and does not use `source_revision`. The signed store selects the schema; the row does not store `store_id`. The
+upsert key is `shift_id`. A shift does not require a batch row. Post day-end rows to
+`POST /api/pos/reporting/restaurant/day-end`. A day-end request is `{ request_id, day_end }`
+and upserts `tbl_rpt_day_end` by `batch_id`. Status is `OPEN` or `CLOSED`. Send one object from
+`docs/postman/store-reporting-restaurant-day-end.postman_data.json` per request. Post employee clock sessions to
+`POST /api/pos/reporting/restaurant/employee-clock`. A clock request is `{ request_id, employee_clock }`
+and upserts `tbl_rpt_employee_clock` by `clock_id`. Status is `CLOCK_IN` or `CLOCKED_OUT`. Send one object from
+`docs/postman/store-reporting-restaurant-employee-clock.postman_data.json` per request. Post transaction detail to
+`POST /api/pos/reporting/restaurant/transaction-detail`. A transaction request is `{ request_id, transaction_detail }`
+and upserts `tbl_rpt_transaction_detail` by `transaction_id`. Items and payments are stored on that same row. Send one object from
+`docs/postman/store-reporting-restaurant-transaction-detail.postman_data.json` per request. The order endpoint
+does not accept `batch`, `shift`, `day_end`, `employee_clock`, or `transaction_detail` objects. Order `batch_code` and `shift_code`
 remain text references only.
 
 Persist the source revision with the POS order; increment it for every correction.

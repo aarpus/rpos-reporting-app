@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   RetailReportDateFilter,
+  todayRetailSingleDateFilter,
   type RetailAppliedDateFilter,
 } from "../../_components/retail-report-date-filter";
 import { ReportSkeleton } from "../../_components/report-skeleton";
@@ -101,7 +102,9 @@ const columns: RetailReportColumn<RetailCardTransaction>[] = [
 export default function RetailCreditCardList() {
   const router = useRouter();
   const { selectedStore } = useStore();
-  const [applied, setApplied] = useState<RetailAppliedDateFilter | null>(null);
+  const [applied, setApplied] = useState<RetailAppliedDateFilter | null>(() =>
+    todayRetailSingleDateFilter(selectedStore?.timezone),
+  );
   const storeCode = selectedStore?.storeCode ?? "";
   const range = applied ? filterBounds(applied) : null;
   const report = useQuery({
@@ -160,6 +163,7 @@ export default function RetailCreditCardList() {
 
       <div className="space-y-4 px-3 sm:px-5">
         <RetailReportDateFilter
+          initialFilter={applied}
           onSearch={setApplied}
           onReset={() => setApplied(null)}
           extraActions={

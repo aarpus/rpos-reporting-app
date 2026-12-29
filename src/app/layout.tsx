@@ -1,7 +1,7 @@
 import Providers from "@/app/providers";
 import { cn } from "@/utils/cn";
 import type { Metadata, Viewport } from "next";
-import { ThemeProvider } from "next-themes";
+import { ThemeProvider } from "@/components/theme-provider";
 import { Inter } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";

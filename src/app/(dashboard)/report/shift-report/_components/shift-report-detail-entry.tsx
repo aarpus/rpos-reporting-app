@@ -11,6 +11,7 @@ export function ShiftReportDetailEntry() {
   const { selectedStore } = useStore();
 
   if (!/^\d+$/.test(id)) notFound();
-  if (selectedStore?.storeType === "RETAIL") return <RetailShiftEndDetail id={id} />;
+  if (selectedStore?.storeType === "RETAIL")
+    return <RetailShiftEndDetail id={id} />;
   return <ShiftEndReportView id={id} />;
 }

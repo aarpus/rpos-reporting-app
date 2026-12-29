@@ -416,6 +416,14 @@ function StoreFormDialog({
 }) {
   const [storeCode, setStoreCode] = useState(store?.storeCode ?? "");
   const [name, setName] = useState(store?.name ?? "");
+  const [contact, setContact] = useState({
+    address: store?.address ?? "",
+    city: store?.city ?? "",
+    state: store?.state ?? "",
+    zipcode: store?.zipcode ?? "",
+    phone: store?.phone ?? "",
+    fax: store?.fax ?? "",
+  });
   const [timezone, setTimezone] = useState(store?.timezone ?? "UTC");
   const [storeType, setStoreType] = useState<StoreType>(
     store?.storeType ?? "RESTAURANT",
@@ -441,8 +449,8 @@ function StoreFormDialog({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(
             store
-              ? { name, timezone }
-              : { storeCode, name, timezone, storeType },
+              ? { name, timezone, ...contact }
+              : { storeCode, name, timezone, storeType, ...contact },
           ),
         },
       );
@@ -474,7 +482,7 @@ function StoreFormDialog({
           <DialogTitle>{store ? "Edit store" : "Add store"}</DialogTitle>
           <DialogDescription>
             {store
-              ? "Update the store name or operating timezone."
+              ? "Update the store details, contact information, or operating timezone."
               : "Create a new location and choose Restaurant POS or Retail POS."}
           </DialogDescription>
         </DialogHeader>
@@ -510,6 +518,74 @@ function StoreFormDialog({
               placeholder="Downtown Store"
             />
           </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block space-y-1.5 sm:col-span-2">
+              <span className="text-sm font-medium text-input-label-text">Address</span>
+              <input
+                type="text"
+                maxLength={500}
+                disabled={pending}
+                value={contact.address}
+                onChange={(event) => setContact((current) => ({ ...current, address: event.target.value }))}
+                className={inputClass}
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-sm font-medium text-input-label-text">City</span>
+              <input
+                type="text"
+                maxLength={120}
+                disabled={pending}
+                value={contact.city}
+                onChange={(event) => setContact((current) => ({ ...current, city: event.target.value }))}
+                className={inputClass}
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-sm font-medium text-input-label-text">State</span>
+              <input
+                type="text"
+                maxLength={120}
+                disabled={pending}
+                value={contact.state}
+                onChange={(event) => setContact((current) => ({ ...current, state: event.target.value }))}
+                className={inputClass}
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-sm font-medium text-input-label-text">ZIP / postal code</span>
+              <input
+                type="text"
+                maxLength={20}
+                disabled={pending}
+                value={contact.zipcode}
+                onChange={(event) => setContact((current) => ({ ...current, zipcode: event.target.value }))}
+                className={inputClass}
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-sm font-medium text-input-label-text">Phone</span>
+              <input
+                type="tel"
+                maxLength={40}
+                disabled={pending}
+                value={contact.phone}
+                onChange={(event) => setContact((current) => ({ ...current, phone: event.target.value }))}
+                className={inputClass}
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-sm font-medium text-input-label-text">Fax</span>
+              <input
+                type="tel"
+                maxLength={40}
+                disabled={pending}
+                value={contact.fax}
+                onChange={(event) => setContact((current) => ({ ...current, fax: event.target.value }))}
+                className={inputClass}
+              />
+            </label>
+          </div>
           {!store && (
             <Select
               value={storeType}
@@ -533,11 +609,6 @@ function StoreFormDialog({
                 </SelectItem>
               </SelectContent>
             </Select>
-          )}
-          {store && (
-            <p className="text-sm text-text-secondary">
-              Store type: {storeTypeLabel(store.storeType)} for the life of this store.
-            </p>
           )}
           <Select
             value={timezone}

@@ -2,7 +2,7 @@
 
 import { useStore } from "@/components/store/store-provider";
 import { useParams } from "next/navigation";
-import DayEndReportView from "./day-end-report";
+import RestaurantDayEndDetail from "./restaurant-day-end-detail";
 import RetailDayEndDetail from "./retail-day-end-detail";
 
 export function DayEndReportDetailEntry() {
@@ -13,5 +13,5 @@ export function DayEndReportDetailEntry() {
     return <RetailDayEndDetail id={params.id} />;
   }
 
-  return <DayEndReportView batchId={params.id} />;
+  return <RestaurantDayEndDetail id={params.id} />;
 }

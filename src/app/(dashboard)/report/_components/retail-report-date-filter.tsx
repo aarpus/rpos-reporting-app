@@ -19,6 +19,7 @@ import { cn } from "@/utils/cn";
 import {
   CalendarDate,
   getLocalTimeZone,
+  today,
   type DateValue,
 } from "@internationalized/date";
 import { useContext, useState, type ContextType, type ReactNode } from "react";
@@ -34,6 +35,25 @@ export type { CalendarRange };
 export type RetailAppliedDateFilter =
   | { kind: "single"; date: CalendarDate }
   | { kind: "range"; from: CalendarDate; to: CalendarDate };
+
+/** Today's calendar date in the store timezone, falling back to the browser zone. */
+export function retailStoreToday(timeZone?: string | null) {
+  if (timeZone) {
+    try {
+      return today(timeZone);
+    } catch {
+      return today(getLocalTimeZone());
+    }
+  }
+  return today(getLocalTimeZone());
+}
+
+/** Default retail report filter: a single date of today. */
+export function todayRetailSingleDateFilter(
+  timeZone?: string | null,
+): RetailAppliedDateFilter {
+  return { kind: "single", date: retailStoreToday(timeZone) };
+}
 
 const dayLabel = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -298,6 +318,8 @@ export function RetailReportDateFilter({
   extraActions,
   extraFields,
   initialFilter = null,
+  searchLabel = "Search Report",
+  searchAppearance = "outline",
 }: {
   onSearch: (filter: RetailAppliedDateFilter) => void;
   onReset: () => void;
@@ -305,6 +327,8 @@ export function RetailReportDateFilter({
   extraFields?: ReactNode;
   /** Restores date controls when the parent remounts with a saved filter. */
   initialFilter?: RetailAppliedDateFilter | null;
+  searchLabel?: string;
+  searchAppearance?: "fill" | "outline";
 }) {
   const [singleDate, setSingleDate] = useState<CalendarDate | null>(() =>
     initialFilter?.kind === "single" ? initialFilter.date : null,
@@ -385,12 +409,12 @@ export function RetailReportDateFilter({
       <div className="mt-4 flex flex-wrap gap-2">
         <Button
           size="sm"
-          appearance="outline"
+          appearance={searchAppearance}
           className="h-9 px-4"
           disabled={!canSearch}
           onPress={search}
         >
-          Search Report
+          {searchLabel}
         </Button>
         <Button
           size="sm"

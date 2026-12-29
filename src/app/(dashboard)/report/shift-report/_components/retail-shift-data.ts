@@ -18,18 +18,45 @@ const emphasized = new Set([
   "Difference",
 ]);
 
-const divided = new Set(["Net Sales Amount", "Total", "Deposit Amount", "Difference"]);
+const divided = new Set([
+  "Net Sales Amount",
+  "Total",
+  "Deposit Amount",
+  "Difference",
+]);
 
-export function decorateShiftLines(lines: { label: string; value: string }[]): RetailShiftLine[] {
-  return lines.map((line) => ({
-    label: line.label,
-    value: line.value,
-    emphasize: emphasized.has(line.label),
-    divider: divided.has(line.label),
-  }));
+const totalLine = /^(total|total transactions?)$/i;
+
+function titleCaseLabel(label: string) {
+  return label
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
 }
 
-function part(parts: Intl.DateTimeFormatPart[], type: Intl.DateTimeFormatPartTypes) {
+export function decorateShiftLines(
+  lines: { label: string; value: string }[],
+): RetailShiftLine[] {
+  return lines.map((line) => {
+    const isTotal = totalLine.test(line.label.trim());
+    const label = titleCaseLabel(line.label);
+    return {
+      label,
+      value: line.value,
+      emphasize: isTotal || emphasized.has(line.label) || emphasized.has(label),
+      divider:
+        /^total$/i.test(line.label.trim()) ||
+        divided.has(line.label) ||
+        divided.has(label),
+    };
+  });
+}
+
+function part(
+  parts: Intl.DateTimeFormatPart[],
+  type: Intl.DateTimeFormatPartTypes,
+) {
   return parts.find((item) => item.type === type)?.value ?? "";
 }
 

@@ -50,3 +50,25 @@ test("access user IDs are positive integers and are deduplicated", () => {
   assert.equal("error" in parseUserIds({}), true);
 });
 
+
+const contact = { address: "12 Main St", city: "Boston", state: "MA", zipcode: "02108", phone: "+1 (617) 555-0100", fax: "001-617-555-0101" };
+
+test("store contact fields trim text, preserve formatting, and allow clearing", () => {
+  const padded = Object.fromEntries(Object.entries(contact).map(([key, value]) => [key, ` ${value} `]));
+  assert.deepEqual(parseStoreUpdate(padded), { data: contact });
+  const created = parseStoreInput({ storeCode: "A", name: "Store", timezone: "UTC", storeType: "RETAIL", ...padded });
+  for (const field of Object.keys(contact)) assert.equal(created.data[field], contact[field]);
+  assert.deepEqual(parseStoreUpdate({ phone: " " }), { data: { phone: "" } });
+  assert.deepEqual(parseStoreUpdate({ active: false }), { data: { active: false } });
+});
+
+test("store contact fields reject nontext and oversized values on create and edit", () => {
+  const base = { storeCode: "A", name: "Store", timezone: "UTC", storeType: "RESTAURANT" };
+  for (const [field, limit] of Object.entries({ address: 500, city: 120, state: 120, zipcode: 20, phone: 40, fax: 40 })) {
+    for (const value of [null, 123, {}, "x".repeat(limit + 1)]) {
+      assert.ok(parseStoreInput({ ...base, [field]: value }).error);
+      assert.ok(parseStoreUpdate({ [field]: value }).error);
+    }
+    assert.equal(parseStoreUpdate({ [field]: "x".repeat(limit) }).data[field].length, limit);
+  }
+});

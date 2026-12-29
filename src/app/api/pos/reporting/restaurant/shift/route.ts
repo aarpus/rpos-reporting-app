@@ -13,7 +13,7 @@ export const runtime = "nodejs";
  * @apiVersion 1.0.0
  * @apiPermission pos
  * @apiUse PosAuth
- * @apiDescription Writes one shift-end row to `tbl_rpt_shift` for a `RESTAURANT` store. The body is `{ request_id, shift }`. `request_id` is returned and is not stored. `store_id` is the signed store code and cannot be sent. The same `shift_id` and content returns 200 `duplicate`. Changed content overwrites that id and returns 201 `accepted`. `Close` requires `shift_end`. `Open` may leave `shift_end` null. Money values are exact `numeric(18,2)` strings. Omitted JSON sections are stored empty. A retail store returns 403.
+ * @apiDescription Writes one shift-end row to `tbl_rpt_shift` for a `RESTAURANT` store. The body is `{ request_id, shift }`. `request_id` is returned and is not stored. The signed store selects the schema; the row has no `store_id`. The same `shift_id` and content returns 200 `duplicate`. Changed content overwrites that id and returns 201 `accepted`. `Close` requires `shift_end`. `Open` may leave `shift_end` null. Money values are exact `numeric(18,2)` strings. Omitted JSON sections are stored empty. A retail store returns 403.
  *
  * @apiBody {String} request_id Response id, maximum 160 characters.
  * @apiBody {Object} shift Shift-end object.

@@ -204,6 +204,7 @@ export default function ShiftReportList() {
         <RetailReportDateFilter
           onSearch={setApplied}
           onReset={() => setApplied(null)}
+          searchAppearance="fill"
         />
         {applied && report.error ? (
           <div role="alert" className="text-sm text-error-500">

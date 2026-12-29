@@ -124,6 +124,7 @@ function Section({ title, rows }: { title: string; rows: RetailShiftLine[] }) {
 type ShiftDetail = {
   id: string;
   stationname: string;
+  batch_number: string;
   shift: number;
   start_time: string;
   end_time: string | null;
@@ -229,6 +230,7 @@ export default function RetailShiftEndDetail({ id }: { id: string }) {
       <div className="mt-4 grid gap-6 border-y border-card-border py-4 sm:grid-cols-2">
         <dl>
           <MetaRow label="Station :" value={shift.stationname} />
+          <MetaRow label="Batch # :" value={shift.batch_number} />
           <MetaRow label="Shift :" value={String(shift.shift)} />
           <MetaRow label="Start Time :" value={formatShiftStamp(shift.start_time, timezone)} />
           <MetaRow label="End Time :" value={formatShiftStamp(shift.end_time, timezone)} />

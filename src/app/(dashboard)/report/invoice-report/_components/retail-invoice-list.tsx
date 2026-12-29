@@ -32,6 +32,7 @@ import {
 } from "react-icons/lu";
 import {
   RetailReportDateFilter,
+  todayRetailSingleDateFilter,
   type RetailAppliedDateFilter,
 } from "../../_components/retail-report-date-filter";
 import { ReportSkeleton } from "../../_components/report-skeleton";
@@ -454,8 +455,21 @@ export default function RetailInvoiceList() {
     () => parseRetailInvoiceFilter(new URLSearchParams(listQuery)),
     [listQuery],
   );
+  const defaultApplied = useMemo<RetailInvoiceAppliedFilter>(
+    () => ({
+      date: todayRetailSingleDateFilter(selectedStore?.timezone),
+      amountFrom: "",
+      amountTo: "",
+      invoiceType: "All",
+      supplierName: "All",
+      supplierInvoiceNo: "",
+    }),
+    [selectedStore?.timezone],
+  );
   const [syncedQuery, setSyncedQuery] = useState(listQuery);
-  const [applied, setApplied] = useState(urlApplied);
+  const [applied, setApplied] = useState<RetailInvoiceAppliedFilter | null>(
+    urlApplied ?? defaultApplied,
+  );
   const [logInvoice, setLogInvoice] = useState<RetailInvoiceRow | null>(null);
 
   if (listQuery !== syncedQuery) {

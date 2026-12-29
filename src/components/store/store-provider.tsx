@@ -3,7 +3,15 @@
 import type { StoreSummary } from "@/lib/store-access";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { LuLoaderCircle } from "react-icons/lu";
 import { toast } from "sonner";
@@ -47,52 +55,61 @@ export function StoreProvider({
   }, [initialStoreCode]);
 
   useEffect(() => {
-    const handler = () => queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    const handler = () =>
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
     navigator.serviceWorker?.addEventListener("message", handler);
-    return () => navigator.serviceWorker?.removeEventListener("message", handler);
+    return () =>
+      navigator.serviceWorker?.removeEventListener("message", handler);
   }, [queryClient]);
 
-  const selectedStore = stores.find((store) => store.storeCode === selectedStoreCode) ?? null;
+  const selectedStore =
+    stores.find((store) => store.storeCode === selectedStoreCode) ?? null;
 
-  const selectStore = useCallback(async (
-    storeCode: string,
-    options?: { redirectToDashboard?: boolean },
-  ) => {
-    if (storeCode === selectedStoreCode) return true;
-    if (!stores.some((store) => store.storeCode === storeCode)) return false;
-    const nextStore = stores.find((store) => store.storeCode === storeCode);
-    setPendingStoreName(nextStore?.name ?? storeCode);
-    setIsSwitching(true);
-    let navigated = false;
-    try {
-      const response = await fetch("/api/store-selection", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ storeCode }),
-      });
-      if (!response.ok) throw new Error("Store selection failed");
-      if (options?.redirectToDashboard !== false && pathname !== "/") {
-        navigated = true;
-        window.location.assign("/");
+  const selectStore = useCallback(
+    async (storeCode: string, options?: { redirectToDashboard?: boolean }) => {
+      if (storeCode === selectedStoreCode) return true;
+      if (!stores.some((store) => store.storeCode === storeCode)) return false;
+      const nextStore = stores.find((store) => store.storeCode === storeCode);
+      setPendingStoreName(nextStore?.name ?? storeCode);
+      setIsSwitching(true);
+      let navigated = false;
+      try {
+        const response = await fetch("/api/store-selection", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ storeCode }),
+        });
+        if (!response.ok) throw new Error("Store selection failed");
+        if (options?.redirectToDashboard !== false && pathname !== "/") {
+          navigated = true;
+          window.location.assign("/");
+          return true;
+        }
+        setSelectedStoreCode(storeCode);
+        await queryClient.invalidateQueries();
+        router.refresh();
         return true;
+      } catch {
+        toast.error("Unable to switch store. Please try again.");
+        return false;
+      } finally {
+        if (!navigated) {
+          setIsSwitching(false);
+          setPendingStoreName(null);
+        }
       }
-      setSelectedStoreCode(storeCode);
-      await queryClient.invalidateQueries();
-      router.refresh();
-      return true;
-    } catch {
-      toast.error("Unable to switch store. Please try again.");
-      return false;
-    } finally {
-      if (!navigated) {
-        setIsSwitching(false);
-        setPendingStoreName(null);
-      }
-    }
-  }, [pathname, queryClient, router, selectedStoreCode, stores]);
+    },
+    [pathname, queryClient, router, selectedStoreCode, stores],
+  );
 
   const value = useMemo(
-    () => ({ stores, selectedStore, selectedStoreCode, isSwitching, selectStore }),
+    () => ({
+      stores,
+      selectedStore,
+      selectedStoreCode,
+      isSwitching,
+      selectStore,
+    }),
     [stores, selectedStore, selectedStoreCode, isSwitching, selectStore],
   );
 
@@ -118,11 +135,18 @@ function StoreSwitchOverlay({ storeName }: { storeName: string | null }) {
     >
       <div className="w-full max-w-sm rounded-2xl bg-card-background px-6 py-8 text-center shadow-lg">
         <LuLoaderCircle className="mx-auto size-10 animate-spin text-primary-500" />
-        <h2 id="store-switch-title" className="mt-4 text-lg font-semibold text-text-primary">
+        <h2
+          id="store-switch-title"
+          className="mt-4 text-lg font-semibold text-text-primary"
+        >
           Switching store
         </h2>
-        <p id="store-switch-message" className="mt-2 text-sm text-text-tertiary">
-          Please wait. Opening the dashboard{storeName ? ` for ${storeName}` : ""}.
+        <p
+          id="store-switch-message"
+          className="mt-2 text-sm text-text-tertiary"
+        >
+          Please wait. Opening the dashboard
+          {storeName ? ` for ${storeName}` : ""}.
         </p>
       </div>
     </div>,

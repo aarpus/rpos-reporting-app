@@ -13,6 +13,7 @@ import { LuUpload } from "react-icons/lu";
 import { ReportSkeleton } from "../../_components/report-skeleton";
 import {
   RetailReportDateFilter,
+  todayRetailSingleDateFilter,
   type RetailAppliedDateFilter,
 } from "../../_components/retail-report-date-filter";
 
@@ -137,7 +138,9 @@ function lineCells(row: NoUpcRecord, timezone: string) {
 export default function RetailNoUpcDetailReport() {
   const { data: session } = useSession();
   const { selectedStore } = useStore();
-  const [applied, setApplied] = useState<RetailAppliedDateFilter | null>(null);
+  const [applied, setApplied] = useState<RetailAppliedDateFilter | null>(() =>
+    todayRetailSingleDateFilter(selectedStore?.timezone),
+  );
   const [printedAt, setPrintedAt] = useState("");
   const storeCode = selectedStore?.storeCode ?? "";
   const range = applied ? filterBounds(applied) : null;
@@ -193,7 +196,11 @@ export default function RetailNoUpcDetailReport() {
 
       <div className="space-y-4 px-3 sm:px-5">
         <div className="retail-report-no-print">
-          <RetailReportDateFilter onSearch={setApplied} onReset={() => setApplied(null)} />
+          <RetailReportDateFilter
+            initialFilter={applied}
+            onSearch={setApplied}
+            onReset={() => setApplied(null)}
+          />
         </div>
 
         {applied === null ? (

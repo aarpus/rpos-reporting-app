@@ -2,18 +2,51 @@ import { isStoreType, type StoreType } from "./store-type.ts";
 
 export type { StoreType };
 
-export type StoreInput = {
+export type StoreContactInput = {
+  address?: string;
+  city?: string;
+  state?: string;
+  zipcode?: string;
+  phone?: string;
+  fax?: string;
+};
+
+export type StoreInput = StoreContactInput & {
   storeCode: string;
   name: string;
   timezone: string;
   storeType: StoreType;
 };
 
-export type StoreUpdateInput = {
+export type StoreUpdateInput = StoreContactInput & {
   name?: string;
   timezone?: string;
   active?: boolean;
 };
+
+const contactLimits = {
+  address: 500,
+  city: 120,
+  state: 120,
+  zipcode: 20,
+  phone: 40,
+  fax: 40,
+} as const;
+
+function parseContactFields(body: Record<string, unknown>):
+  | { data: StoreContactInput; error?: never }
+  | { data?: never; error: string } {
+  const data: StoreContactInput = {};
+  for (const field of Object.keys(contactLimits) as (keyof StoreContactInput)[]) {
+    if (!(field in body)) continue;
+    const value = body[field];
+    if (typeof value !== "string" || value.trim().length > contactLimits[field]) {
+      return { error: `${field} must be text with ${contactLimits[field]} characters or fewer.` };
+    }
+    data[field] = value.trim();
+  }
+  return { data };
+}
 
 export function isValidTimeZone(value: string) {
   if (value.length === 0 || value.length > 80) return false;
@@ -45,7 +78,9 @@ export function parseStoreInput(value: unknown):
     return { error: "Store name is required and must be 160 characters or fewer." };
   }
   if (!isValidTimeZone(timezone)) return { error: "Select a valid IANA timezone." };
-  return { data: { storeCode, name, timezone, storeType } };
+  const contact = parseContactFields(body);
+  if (contact.error !== undefined) return { error: contact.error };
+  return { data: { storeCode, name, timezone, storeType, ...contact.data } };
 }
 
 export function parseStoreUpdate(value: unknown):
@@ -54,7 +89,9 @@ export function parseStoreUpdate(value: unknown):
   if (!value || typeof value !== "object") return { error: "Invalid request body." };
   const body = value as Record<string, unknown>;
   if ("storeType" in body) return { error: "Store type cannot be changed." };
-  const data: StoreUpdateInput = {};
+  const contact = parseContactFields(body);
+  if (contact.error !== undefined) return { error: contact.error };
+  const data: StoreUpdateInput = { ...contact.data };
 
   if ("name" in body) {
     if (typeof body.name !== "string" || !body.name.trim() || body.name.trim().length > 160) {

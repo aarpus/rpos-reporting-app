@@ -5,6 +5,7 @@ import {
   Button as AriaButton,
   Dialog as AriaDialog,
   Modal as AriaModal,
+  ModalOverlay,
   Heading,
   type DialogProps as AriaDialogProps,
   type HeadingProps,
@@ -29,31 +30,38 @@ export function Dialog({
   ...props
 }: DialogProps) {
   return (
-    <AriaModal isOpen={isOpen} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
-      <AriaDialog
-        className={cn(
-          "fixed top-1/2 left-1/2 w-full max-w-140 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border-primary bg-background-white-primary p-6 shadow-lg outline-none max-sm:max-w-[calc(100%-2rem)]",
-          className,
-        )}
-        {...props}
-      >
-        {({ close }) => (
-          <>
-            {typeof children === "function" ? children({ close }) : children}
-            {showCloseButton && (
-              <AriaButton
-                onPress={close}
-                aria-label="Close"
-                className="absolute top-4 right-4 flex size-7 items-center justify-center rounded-md text-text-100 opacity-70 transition-opacity outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-primary-500 disabled:pointer-events-none [&>svg]:size-5"
-              >
-                <Close />
-                <span className="sr-only">Close</span>
-              </AriaButton>
-            )}
-          </>
-        )}
-      </AriaDialog>
-    </AriaModal>
+    <ModalOverlay
+      isOpen={isOpen}
+      defaultOpen={defaultOpen}
+      onOpenChange={onOpenChange}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+    >
+      <AriaModal className="w-full outline-none">
+        <AriaDialog
+          className={cn(
+            "relative mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-140 overflow-y-auto overscroll-contain rounded-xl border border-border-primary bg-background-white-primary p-6 shadow-lg outline-none",
+            className,
+          )}
+          {...props}
+        >
+          {({ close }) => (
+            <>
+              {typeof children === "function" ? children({ close }) : children}
+              {showCloseButton && (
+                <AriaButton
+                  onPress={close}
+                  aria-label="Close"
+                  className="absolute top-4 right-4 flex size-7 items-center justify-center rounded-md text-text-100 opacity-70 transition-opacity outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-primary-500 disabled:pointer-events-none [&>svg]:size-5"
+                >
+                  <Close />
+                  <span className="sr-only">Close</span>
+                </AriaButton>
+              )}
+            </>
+          )}
+        </AriaDialog>
+      </AriaModal>
+    </ModalOverlay>
   );
 }
 

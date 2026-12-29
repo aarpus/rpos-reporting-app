@@ -24,14 +24,7 @@ import {
   TableRow,
 } from "@/components/tailgrids/core/table";
 import { cn } from "@/utils/cn";
-import {
-  CalendarDate,
-  endOfMonth,
-  endOfWeek,
-  startOfMonth,
-  startOfWeek,
-  today,
-} from "@internationalized/date";
+import { CalendarDate } from "@internationalized/date";
 import { ArrowLeft } from "@tailgrids/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -51,14 +44,14 @@ import {
   LuUndo2,
 } from "react-icons/lu";
 import { ReportSkeleton } from "../../_components/report-skeleton";
-import { CompactDatePicker, Meta } from "../../_components/report-ui";
+import { RetailDateRangeFilter, type CalendarRange } from "../../_components/retail-date-range-filter";
+import { RetailSingleDateField } from "../../_components/retail-report-date-filter";
+import { Meta } from "../../_components/report-ui";
 import {
-  datePresets,
   employeeOptions,
   formatAmount,
   pageSizeOptions,
   reportByOptions,
-  type DatePreset,
   type DepartmentId,
   type EmployeeId,
   type PaidById,
@@ -98,9 +91,8 @@ function displayRow(row: TransactionRow, timezone: string) {
 }
 
 type FilterState = {
-  preset: DatePreset;
-  from: CalendarDate;
-  to: CalendarDate;
+  singleDate: CalendarDate | null;
+  range: CalendarRange | null;
   checkNo: string;
   transactionNo: string;
   creditCard: string;
@@ -113,12 +105,10 @@ type FilterState = {
   reportBy: ReportById;
 };
 
-function createDefaultFilters(timezone: string): FilterState {
-  const currentDate = today(timezone);
+function createDefaultFilters(): FilterState {
   return {
-    preset: "today",
-    from: currentDate,
-    to: currentDate,
+    singleDate: null,
+    range: null,
     checkNo: "",
     transactionNo: "",
     creditCard: "",
@@ -148,30 +138,17 @@ const columns = [
   "Trans Type",
 ] as const;
 
-function rangeForPreset(preset: DatePreset, timezone: string) {
-  const currentDate = today(timezone);
-  if (preset === "today") return { from: currentDate, to: currentDate };
-  if (preset === "yesterday") {
-    const yesterday = currentDate.subtract({ days: 1 });
-    return { from: yesterday, to: yesterday };
+function selectedRange(filters: FilterState) {
+  if (filters.singleDate) {
+    const day = filters.singleDate.toString();
+    return { from: day, to: day };
   }
-  if (preset === "this-week") {
-    return {
-      from: startOfWeek(currentDate, "en-GB"),
-      to: endOfWeek(currentDate, "en-GB"),
-    };
-  }
-  if (preset === "last-week") {
-    const lastWeek = currentDate.subtract({ weeks: 1 });
-    return {
-      from: startOfWeek(lastWeek, "en-GB"),
-      to: endOfWeek(lastWeek, "en-GB"),
-    };
-  }
-  if (preset === "this-month") {
-    return { from: startOfMonth(currentDate), to: endOfMonth(currentDate) };
-  }
-  return { from: currentDate, to: currentDate };
+  if (!filters.range) return null;
+  const ordered = filters.range.start.compare(filters.range.end) <= 0;
+  return {
+    from: (ordered ? filters.range.start : filters.range.end).toString(),
+    to: (ordered ? filters.range.end : filters.range.start).toString(),
+  };
 }
 
 function Field({
@@ -203,17 +180,20 @@ export default function TransactionDetailList() {
 }
 
 function StoreTransactions({ storeCode, timezone }: { storeCode: string; timezone: string }) {
-  const [draft, setDraft] = useState<FilterState>(() => createDefaultFilters(timezone));
-  const [applied, setApplied] = useState<FilterState>(() => createDefaultFilters(timezone));
+  const [draft, setDraft] = useState<FilterState>(createDefaultFilters);
+  const [applied, setApplied] = useState<FilterState>(createDefaultFilters);
   const [hasAppliedFilters, setHasAppliedFilters] = useState(false);
+  const [singleOpen, setSingleOpen] = useState(false);
+  const [rangeKey, setRangeKey] = useState(0);
   const [open, setOpen] = useState(true);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
+  const range = selectedRange(applied);
   const params = new URLSearchParams({
     store_code: storeCode,
-    from: applied.from.toString(),
-    to: applied.to.toString(),
+    from: range?.from ?? "",
+    to: range?.to ?? "",
     limit: String(pageSize),
     offset: String((page - 1) * pageSize),
   });
@@ -232,7 +212,7 @@ function StoreTransactions({ storeCode, timezone }: { storeCode: string; timezon
   const report = useQuery({
     queryKey: reportingQueryKey(storeCode, { report: "transaction-detail", params: params.toString() }),
     queryFn: ({ signal }) => fetchReport(params, signal),
-    enabled: hasAppliedFilters,
+    enabled: hasAppliedFilters && Boolean(range),
   });
   const rows = (report.data?.rows ?? []).map(row => displayRow(row, timezone));
   const count = report.data?.count ?? 0;
@@ -258,13 +238,7 @@ function StoreTransactions({ storeCode, timezone }: { storeCode: string; timezon
   const fromRow = count === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const toRow = Math.min(currentPage * pageSize, count);
 
-  function applyPreset(preset: DatePreset) {
-    if (preset === "custom") {
-      setDraft((current) => ({ ...current, preset }));
-      return;
-    }
-    setDraft((current) => ({ ...current, preset, ...rangeForPreset(preset, timezone) }));
-  }
+  const canSearch = Boolean(selectedRange(draft));
 
   return (
     <div className="mt-2 space-y-2 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:mt-3 sm:space-y-2.5 lg:px-4">
@@ -298,54 +272,38 @@ function StoreTransactions({ storeCode, timezone }: { storeCode: string; timezon
 
         {open && (
           <div className="space-y-2.5 border-t border-card-border px-3 py-3">
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
-              <Field label="Date Filter :" className="sm:w-40">
-                <Select
-                  aria-label="Date filter"
-                  value={draft.preset}
-                  onChange={(value) => applyPreset(value as DatePreset)}
+            <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start">
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-3">
+                  <span className="text-sm font-normal text-text-secondary">Single Date:</span>
+                  <RetailSingleDateField
+                    value={draft.singleDate}
+                    onChange={(value) => {
+                      setDraft((current) => ({ ...current, singleDate: value, range: value ? null : current.range }));
+                    }}
+                    isOpen={singleOpen}
+                    onOpenChange={setSingleOpen}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="w-fit text-xs font-normal text-info-500 hover:underline"
+                  onClick={() => setSingleOpen(true)}
                 >
-                  <SelectTrigger size="sm" className="h-8 py-1 text-xs">
-                    <SelectValue />
-                    <SelectIndicator />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {datePresets.map((preset) => (
-                      <SelectItem
-                        key={preset.id}
-                        id={preset.id}
-                        textValue={preset.label}
-                      >
-                        {preset.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <CompactDatePicker
-                label="From Date :"
-                value={draft.from}
-                onChange={(value) => {
-                  if (!value) return;
-                  setDraft((current) => ({
-                    ...current,
-                    preset: "custom",
-                    from: value,
-                  }));
-                }}
-              />
-              <CompactDatePicker
-                label="To Date :"
-                value={draft.to}
-                onChange={(value) => {
-                  if (!value) return;
-                  setDraft((current) => ({
-                    ...current,
-                    preset: "custom",
-                    to: value,
-                  }));
-                }}
-              />
+                  Single Date filter
+                </button>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-medium text-text-secondary">Date From-To:</span>
+                <RetailDateRangeFilter
+                  key={rangeKey}
+                  value={draft.range}
+                  onChange={(next) => {
+                    setSingleOpen(false);
+                    setDraft((current) => ({ ...current, range: next, singleDate: null }));
+                  }}
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-5">
@@ -473,13 +431,13 @@ function StoreTransactions({ storeCode, timezone }: { storeCode: string; timezon
               />
             </div>
 
-            {draft.from.compare(draft.to) > 0 && <p role="alert" className="text-sm text-error-500">From date must not be after To date.</p>}
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
                 className="h-8 gap-1.5 px-3 py-1 text-xs [&>svg]:size-3.5"
+                disabled={!canSearch}
                 onPress={() => {
-                  if (draft.from.compare(draft.to) > 0) return;
+                  if (!selectedRange(draft)) return;
                   if (hasAppliedFilters && page === 1 && JSON.stringify(applied) === JSON.stringify(draft)) void report.refetch();
                   setPage(1);
                   setApplied({ ...draft });
@@ -495,10 +453,11 @@ function StoreTransactions({ storeCode, timezone }: { storeCode: string; timezon
                 appearance="outline"
                 className="h-8 gap-1.5 px-3 py-1 text-xs [&>svg]:size-3.5"
                 onPress={() => {
-                  const filters = createDefaultFilters(timezone);
-                  setDraft(filters);
-                  setApplied(filters);
+                  setDraft(createDefaultFilters());
+                  setApplied(createDefaultFilters());
                   setHasAppliedFilters(false);
+                  setSingleOpen(false);
+                  setRangeKey((value) => value + 1);
                   setPage(1);
                   setPageSize(20);
                 }}
@@ -599,7 +558,7 @@ function StoreTransactions({ storeCode, timezone }: { storeCode: string; timezon
                           href={`/report/transaction-detail/${encodeURIComponent(row.id)}`}
                           className="font-medium text-primary-500 hover:underline"
                         >
-                          {row.id}
+                          {row.transactionNo}
                         </Link>
                       </TableCell>
                       <AmountCell value={row.subtotal} />
@@ -802,7 +761,7 @@ function StoreReceipt({ id, storeCode, timezone }: { id: string; storeCode: stri
   const router = useRouter();
   const report = useQuery({
     queryKey: reportingQueryKey(storeCode, { report: "transaction-detail", orderCode: id }),
-    queryFn: ({ signal }) => fetchReport(new URLSearchParams({ store_code: storeCode, order_code: id }), signal),
+    queryFn: ({ signal }) => fetchReport(new URLSearchParams({ store_code: storeCode, id }), signal),
   });
   if (report.isPending) return <ReportSkeleton />;
   if (report.error) return <div role="alert" className="p-6 text-error-500">{report.error.message} <Button onPress={() => void report.refetch()}>Retry</Button> <Link href="/report/transaction-detail">Transactions</Link></div>;
@@ -828,7 +787,7 @@ function StoreReceipt({ id, storeCode, timezone }: { id: string; storeCode: stri
         <span aria-hidden />
       </div>
       <p className="text-center text-[11px] text-text-tertiary">
-        {tx.id} · Check #{tx.checkNo} · {tx.transType}
+        {tx.transactionNo} · Check #{tx.checkNo} · {tx.transType}
       </p>
 
       <Card className="p-0">

@@ -17,6 +17,7 @@ import { LuEye } from "react-icons/lu";
 import { ReportSkeleton } from "../../_components/report-skeleton";
 import {
   RetailReportDateFilter,
+  todayRetailSingleDateFilter,
   type RetailAppliedDateFilter,
 } from "../../_components/retail-report-date-filter";
 import {
@@ -110,7 +111,9 @@ function dateRange(applied: RetailAppliedDateFilter) {
 
 export default function RetailDayEndList() {
   const { selectedStore } = useStore();
-  const [applied, setApplied] = useState<RetailAppliedDateFilter | null>(null);
+  const [applied, setApplied] = useState<RetailAppliedDateFilter | null>(() =>
+    todayRetailSingleDateFilter(selectedStore?.timezone),
+  );
   const range = useMemo(() => (applied ? dateRange(applied) : null), [applied]);
   const storeCode = selectedStore?.storeCode ?? "";
   const report = useQuery({
@@ -157,7 +160,11 @@ export default function RetailDayEndList() {
         />
       </div>
       <div className="space-y-4 px-3 sm:px-5">
-        <RetailReportDateFilter onSearch={setApplied} onReset={() => setApplied(null)} />
+        <RetailReportDateFilter
+          initialFilter={applied}
+          onSearch={setApplied}
+          onReset={() => setApplied(null)}
+        />
         {applied && report.error ? (
           <div role="alert" className="text-sm text-error-500">
             {report.error.message}{" "}

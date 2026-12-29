@@ -1,0 +1,62 @@
+[
+  {
+    "request_id": "restaurant-employee-clock-1",
+    "employee_clock": {
+      "clock_id": "1",
+      "business_date": "2026-09-22",
+      "employee_name": "Acute POS",
+      "status": "CLOCKED_OUT",
+      "clock_in": "16:54",
+      "clock_out": "17:06",
+      "total_break": "00:00",
+      "total_work": "00:11",
+      "total_tip": "0.00",
+      "breaks": []
+    }
+  },
+  {
+    "request_id": "restaurant-employee-clock-2",
+    "employee_clock": {
+      "clock_id": "2",
+      "business_date": "2026-09-22",
+      "employee_name": "Acute POS",
+      "status": "CLOCK_IN",
+      "clock_in": "17:22",
+      "total_break": "00:00",
+      "total_work": "00:00",
+      "total_tip": "0.00",
+      "breaks": []
+    }
+  },
+  {
+    "request_id": "restaurant-employee-clock-3",
+    "employee_clock": {
+      "clock_id": "3",
+      "business_date": "2026-09-22",
+      "employee_name": "Bobby Patel",
+      "status": "CLOCK_IN",
+      "clock_in": "17:32",
+      "total_break": "00:00",
+      "total_work": "00:00",
+      "total_tip": "0.00",
+      "breaks": []
+    }
+  },
+  {
+    "request_id": "restaurant-employee-clock-4",
+    "employee_clock": {
+      "clock_id": "4",
+      "business_date": "2026-09-22",
+      "employee_name": "Marco",
+      "status": "CLOCKED_OUT",
+      "clock_in": "14:23",
+      "clock_out": "16:54",
+      "total_break": "00:12",
+      "total_work": "02:19",
+      "total_tip": "18.50",
+      "breaks": [
+        { "start": "15:10", "end": "15:22", "duration": "00:12" }
+      ]
+    }
+  }
+]

@@ -29,16 +29,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/tailgrids/core/tooltip";
+import { useStore } from "@/components/store/store-provider";
+import { reportingQueryKey } from "@/lib/reporting/query-key";
 import { cn } from "@/utils/cn";
-import {
-  CalendarDate,
-  endOfMonth,
-  endOfWeek,
-  getLocalTimeZone,
-  startOfMonth,
-  startOfWeek,
-  today,
-} from "@internationalized/date";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
   LuChevronLeft,
@@ -48,67 +42,38 @@ import {
   LuDollarSign,
   LuEye,
   LuLogOut,
-  LuRotateCcw,
   LuUserCheck,
   LuUsers,
 } from "react-icons/lu";
-import { CompactDatePicker, ReportCard } from "../../_components/report-ui";
 import {
-  datePresets,
-  employeeOptions,
-  groupByOptions,
-  parseDateKey,
-  reportTypeOptions,
-  sessions,
-  type ClockSession,
-  type DatePreset,
-} from "./data";
+  RetailReportDateFilter,
+  type RetailAppliedDateFilter,
+} from "../../_components/retail-report-date-filter";
+import { ReportSkeleton } from "../../_components/report-skeleton";
+import { groupByOptions, reportTypeOptions, type ClockSession } from "./data";
 
-type FilterState = {
-  preset: DatePreset;
-  from: CalendarDate;
-  to: CalendarDate;
+type ClockChoices = {
   employee: string;
   reportType: string;
   groupBy: string;
 };
 
-function createDefaultFilters(): FilterState {
-  const currentDate = today(getLocalTimeZone());
-  return {
-    preset: "today",
-    from: currentDate,
-    to: currentDate,
-    employee: "All Employees",
-    reportType: "Date",
-    groupBy: "Batchwise",
-  };
-}
+const defaultChoices: ClockChoices = {
+  employee: "All Employees",
+  reportType: "Date",
+  groupBy: "Batchwise",
+};
 
-function rangeForPreset(preset: DatePreset) {
-  const currentDate = today(getLocalTimeZone());
-  if (preset === "today") return { from: currentDate, to: currentDate };
-  if (preset === "yesterday") {
-    const yesterday = currentDate.subtract({ days: 1 });
-    return { from: yesterday, to: yesterday };
+function dateRange(date: RetailAppliedDateFilter) {
+  if (date.kind === "single") {
+    const day = date.date.toString();
+    return { from: day, to: day };
   }
-  if (preset === "this-week") {
-    return {
-      from: startOfWeek(currentDate, "en-GB"),
-      to: endOfWeek(currentDate, "en-GB"),
-    };
-  }
-  if (preset === "last-week") {
-    const lastWeek = currentDate.subtract({ weeks: 1 });
-    return {
-      from: startOfWeek(lastWeek, "en-GB"),
-      to: endOfWeek(lastWeek, "en-GB"),
-    };
-  }
-  if (preset === "this-month") {
-    return { from: startOfMonth(currentDate), to: endOfMonth(currentDate) };
-  }
-  return null;
+  const ordered = date.from.compare(date.to) <= 0;
+  return {
+    from: (ordered ? date.from : date.to).toString(),
+    to: (ordered ? date.to : date.from).toString(),
+  };
 }
 
 function FilterSelect({
@@ -123,16 +88,16 @@ function FilterSelect({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="flex w-full flex-col gap-1 sm:w-44">
-      <span className="text-[11px] font-medium text-text-secondary">
-        {label}
+    <div className="flex items-center gap-3">
+      <span className="shrink-0 text-sm font-normal text-text-secondary">
+        {label}:
       </span>
       <Select
         aria-label={label}
         value={value}
         onChange={(key) => onChange(String(key))}
       >
-        <SelectTrigger size="sm" className="h-8 py-1 text-xs">
+        <SelectTrigger size="sm" className="h-9 w-44 py-1 text-sm">
           <SelectValue />
           <SelectIndicator />
         </SelectTrigger>
@@ -157,6 +122,94 @@ function formatDuration(minutes: number) {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
+type ClockBreak = { start: string; end: string; duration: string };
+type ClockApiRow = {
+  id: string;
+  business_date: string;
+  employee_name: string;
+  status: "CLOCK_IN" | "CLOCKED_OUT";
+  clock_in: string;
+  clock_out: string | null;
+  total_break: string;
+  total_work: string;
+  total_tip: string;
+  breaks: ClockBreak[];
+};
+type ViewSession = ClockSession & { tip: string };
+
+function dateLabel(value: string) {
+  const [year, month, day] = value.split("-");
+  return `${month}/${day}/${year}`;
+}
+
+function tipCents(value: string) {
+  const negative = value.startsWith("-");
+  const [whole, fraction = ""] = value.replace("-", "").split(".");
+  const cents = BigInt(whole || "0") * BigInt(100) + BigInt((fraction + "00").slice(0, 2));
+  return negative ? -cents : cents;
+}
+
+function formatTip(cents: bigint) {
+  const negative = cents < BigInt(0);
+  const absolute = negative ? -cents : cents;
+  const text = `${absolute / BigInt(100)}.${(absolute % BigInt(100)).toString().padStart(2, "0")}`;
+  return negative ? `-${text}` : text;
+}
+
+function toSession(row: ClockApiRow): ViewSession {
+  const status = row.status === "CLOCK_IN" ? "Clock In" : "Clocked Out";
+  return {
+    id: Number(row.id),
+    dateKey: row.business_date,
+    dateLabel: dateLabel(row.business_date),
+    employee: row.employee_name,
+    status,
+    clockIn: row.clock_in,
+    clockOut: row.clock_out ?? "-",
+    totalBreak: row.total_break,
+    totalWork: row.total_work,
+    totalTip: Number(row.total_tip),
+    tip: row.total_tip,
+    breaks: row.breaks,
+  };
+}
+
+function combineDaily(rows: ViewSession[]) {
+  const grouped = new Map<string, ViewSession>();
+  for (const row of rows) {
+    const key = `${row.dateKey}\u0000${row.employee}`;
+    const current = grouped.get(key);
+    if (!current) {
+      grouped.set(key, { ...row, breaks: [...row.breaks] });
+      continue;
+    }
+    current.breaks = [...current.breaks, ...row.breaks];
+    current.totalBreak = formatDuration(durationMinutes(current.totalBreak) + durationMinutes(row.totalBreak));
+    current.totalWork = formatDuration(durationMinutes(current.totalWork) + durationMinutes(row.totalWork));
+    current.tip = formatTip(tipCents(current.tip) + tipCents(row.tip));
+    current.totalTip = Number(current.tip);
+    if (row.clockIn < current.clockIn) current.clockIn = row.clockIn;
+    if (row.status === "Clock In" || current.status === "Clock In") {
+      current.status = "Clock In";
+      current.clockOut = "-";
+    } else if (row.clockOut > current.clockOut) {
+      current.clockOut = row.clockOut;
+    }
+  }
+  return [...grouped.values()];
+}
+
+function sortSessions(rows: ViewSession[], reportType: string) {
+  return [...rows].sort((left, right) => {
+    if (reportType === "Employee") {
+      const name = left.employee.localeCompare(right.employee);
+      if (name !== 0) return name;
+    }
+    if (left.dateKey !== right.dateKey) return right.dateKey.localeCompare(left.dateKey);
+    return right.clockIn.localeCompare(left.clockIn);
+  });
+}
+
 function StatusBadge({ status }: { status: ClockSession["status"] }) {
   return (
     <span
@@ -179,10 +232,7 @@ function SessionDialog({
   session: ClockSession | null;
   onOpenChange: (isOpen: boolean) => void;
 }) {
-  const breakRows = Array.from(
-    { length: 6 },
-    (_, index) => session?.breaks[index],
-  );
+  const breakRows = session?.breaks ?? [];
 
   return (
     <>
@@ -254,20 +304,22 @@ function SessionDialog({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-card-border text-text-secondary">
-                      {breakRows.map((item, index) => (
-                        <tr key={index}>
-                          <td className="px-2 py-1.5">{index + 1}</td>
-                          <td className="px-2 py-1.5 tabular-nums">
-                            {item?.start ?? "-"}
-                          </td>
-                          <td className="px-2 py-1.5 tabular-nums">
-                            {item?.end ?? "-"}
-                          </td>
-                          <td className="px-2 py-1.5 text-right tabular-nums">
-                            {item?.duration ?? "-"}
+                      {breakRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="px-2 py-3 text-center text-text-tertiary">
+                            No breaks
                           </td>
                         </tr>
-                      ))}
+                      ) : (
+                        breakRows.map((item, index) => (
+                          <tr key={`${item.start}-${item.end}-${index}`}>
+                            <td className="px-2 py-1.5">{index + 1}</td>
+                            <td className="px-2 py-1.5 tabular-nums">{item.start}</td>
+                            <td className="px-2 py-1.5 tabular-nums">{item.end}</td>
+                            <td className="px-2 py-1.5 text-right tabular-nums">{item.duration}</td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -296,28 +348,41 @@ function SessionDialog({
 }
 
 export default function EmployeeClockReport() {
-  const [draft, setDraft] = useState<FilterState>(createDefaultFilters);
-  const [applied, setApplied] = useState<FilterState | null>(
-    createDefaultFilters,
-  );
-  const [selectedSession, setSelectedSession] = useState<ClockSession | null>(
-    null,
-  );
+  const { selectedStore } = useStore();
+  const [draft, setDraft] = useState<ClockChoices>(defaultChoices);
+  const [applied, setApplied] = useState<(ClockChoices & { date: RetailAppliedDateFilter }) | null>(null);
+  const [selectedSession, setSelectedSession] = useState<ViewSession | null>(null);
   const [pageSize, setPageSize] = useState(20);
   const [page, setPage] = useState(1);
+  const storeCode = selectedStore?.storeCode ?? "";
+  const restaurant = selectedStore?.storeType !== "RETAIL";
+  const range = applied ? dateRange(applied.date) : null;
+  const from = range?.from ?? "";
+  const to = range?.to ?? "";
+  const report = useQuery({
+    queryKey: reportingQueryKey(storeCode, { report: "restaurant-employee-clock", from, to }),
+    enabled: Boolean(storeCode && restaurant && from && to),
+    queryFn: async ({ signal }): Promise<{ rows: ClockApiRow[] }> => {
+      const params = new URLSearchParams({ store_code: storeCode, from, to });
+      const response = await fetch(`/api/reporting/restaurant/employee-clock?${params}`, { signal, cache: "no-store" });
+      const body = (await response.json()) as { rows: ClockApiRow[]; error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Unable to load clock sessions.");
+      return body;
+    },
+  });
 
+  const loaded = useMemo(() => (report.data?.rows ?? []).map(toSession), [report.data]);
+  const employeeChoices = useMemo(() => {
+    const names = new Set(loaded.map((row) => row.employee));
+    if (draft.employee !== "All Employees") names.add(draft.employee);
+    return ["All Employees", ...[...names].sort((left, right) => left.localeCompare(right))];
+  }, [loaded, draft.employee]);
   const rows = useMemo(() => {
     if (!applied) return [];
-    return sessions.filter((session) => {
-      const date = parseDateKey(session.dateKey);
-      const inRange =
-        date.compare(applied.from) >= 0 && date.compare(applied.to) <= 0;
-      const employeeMatch =
-        applied.employee === "All Employees" ||
-        applied.employee === session.employee;
-      return inRange && employeeMatch;
-    });
-  }, [applied]);
+    const matched = loaded.filter((session) => applied.employee === "All Employees" || applied.employee === session.employee);
+    const grouped = applied.groupBy === "Daily" ? combineDaily(matched) : matched;
+    return sortSessions(grouped, applied.reportType);
+  }, [applied, loaded]);
 
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -334,15 +399,16 @@ export default function EmployeeClockReport() {
   const totalWork = formatDuration(
     rows.reduce((sum, row) => sum + durationMinutes(row.totalWork), 0),
   );
-  const totalTip = rows.reduce((sum, row) => sum + row.totalTip, 0);
+  const totalTip = formatTip(rows.reduce((sum, row) => sum + tipCents(row.tip), BigInt(0)));
 
-  function applyPreset(preset: DatePreset) {
-    const range = rangeForPreset(preset);
-    setDraft((current) => ({ ...current, preset, ...(range ?? {}) }));
+  function search(date: RetailAppliedDateFilter) {
+    setApplied({ ...draft, date });
+    setPage(1);
   }
 
-  function generateReport() {
-    setApplied(draft);
+  function resetFilters() {
+    setDraft(defaultChoices);
+    setApplied(null);
     setPage(1);
   }
 
@@ -386,7 +452,7 @@ export default function EmployeeClockReport() {
     },
     {
       label: "Total tip",
-      value: `$${totalTip.toFixed(2)}`,
+      value: `$${totalTip}`,
       icon: LuDollarSign,
       accentClass: "border-t-violet-500",
       iconClass: "bg-badge-violet-background text-badge-violet-icon-color",
@@ -404,112 +470,34 @@ export default function EmployeeClockReport() {
         </p>
       </div>
 
-      <ReportCard title="Filters">
-        <div className="space-y-3 px-2 py-2.5 sm:px-2.5">
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
-            <div className="flex w-full flex-col gap-1 sm:w-44">
-              <span className="text-[11px] font-medium text-text-secondary">
-                Date filter
-              </span>
-              <Select
-                aria-label="Date filter"
-                value={draft.preset}
-                onChange={(key) => applyPreset(key as DatePreset)}
-              >
-                <SelectTrigger size="sm" className="h-8 py-1 text-xs">
-                  <SelectValue />
-                  <SelectIndicator />
-                </SelectTrigger>
-                <SelectContent>
-                  {datePresets.map((preset) => (
-                    <SelectItem
-                      key={preset.id}
-                      id={preset.id}
-                      textValue={preset.label}
-                    >
-                      {preset.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <CompactDatePicker
-              label="From date"
-              value={draft.from}
-              onChange={(value) =>
-                value &&
-                setDraft((current) => ({
-                  ...current,
-                  preset: "custom",
-                  from: value,
-                }))
-              }
-            />
-            <CompactDatePicker
-              label="To date"
-              value={draft.to}
-              onChange={(value) =>
-                value &&
-                setDraft((current) => ({
-                  ...current,
-                  preset: "custom",
-                  to: value,
-                }))
-              }
-            />
-          </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
+      <RetailReportDateFilter
+        onSearch={search}
+        onReset={resetFilters}
+        searchLabel="Generate report"
+        searchAppearance="fill"
+        extraFields={
+          <>
             <FilterSelect
               label="Employee"
               value={draft.employee}
-              options={employeeOptions}
-              onChange={(employee) =>
-                setDraft((current) => ({ ...current, employee }))
-              }
+              options={employeeChoices}
+              onChange={(employee) => setDraft((current) => ({ ...current, employee }))}
             />
             <FilterSelect
               label="Report type"
               value={draft.reportType}
               options={reportTypeOptions}
-              onChange={(reportType) =>
-                setDraft((current) => ({ ...current, reportType }))
-              }
+              onChange={(reportType) => setDraft((current) => ({ ...current, reportType }))}
             />
             <FilterSelect
               label="Group by"
               value={draft.groupBy}
               options={groupByOptions}
-              onChange={(groupBy) =>
-                setDraft((current) => ({ ...current, groupBy }))
-              }
+              onChange={(groupBy) => setDraft((current) => ({ ...current, groupBy }))}
             />
-          </div>
-
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Button
-              size="sm"
-              className="h-8 px-3 py-1 text-xs"
-              onPress={generateReport}
-            >
-              Generate report
-            </Button>
-            <Button
-              size="sm"
-              appearance="outline"
-              className="h-8 gap-1.5 px-3 py-1 text-xs [&>svg]:size-3.5"
-              onPress={() => {
-                const filters = createDefaultFilters();
-                setDraft(filters);
-                setApplied(filters);
-                setPage(1);
-              }}
-            >
-              <LuRotateCcw /> Reset filter
-            </Button>
-          </div>
-        </div>
-      </ReportCard>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         {stats.map((stat) => {
@@ -543,7 +531,24 @@ export default function EmployeeClockReport() {
       </div>
 
       <Card className="overflow-hidden p-0">
-        {rows.length === 0 ? (
+        {!storeCode ? (
+          <p className="px-6 py-10 text-center text-sm text-text-tertiary">Select a restaurant store to see clock sessions.</p>
+        ) : !restaurant ? (
+          <p className="px-6 py-10 text-center text-sm text-text-tertiary">Employee clock reporting is available for restaurant stores.</p>
+        ) : !applied ? (
+          <p className="px-6 py-10 text-center text-sm text-text-tertiary">
+            Select a single date or a date range, then generate the report.
+          </p>
+        ) : report.isFetching && !report.data ? (
+          <ReportSkeleton compact />
+        ) : report.error ? (
+          <div role="alert" className="flex flex-wrap items-center justify-center gap-3 px-6 py-10 text-center text-sm text-error-500">
+            <span>{report.error instanceof Error ? report.error.message : "Unable to load clock sessions."}</span>
+            <Button size="xs" appearance="outline" onPress={() => void report.refetch()}>
+              Retry
+            </Button>
+          </div>
+        ) : rows.length === 0 ? (
           <p className="px-6 py-10 text-center text-sm text-text-tertiary">
             No clock sessions found for the selected filters.
           </p>
@@ -575,10 +580,10 @@ export default function EmployeeClockReport() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {pagedRows.map((row) => (
-                  <TableRow key={row.id}>
+                {pagedRows.map((row, index) => (
+                  <TableRow key={`${row.dateKey}-${row.employee}-${row.id}-${row.clockIn}`}>
                     <TableCell className="px-3 py-2.5 text-xs tabular-nums">
-                      {row.id}
+                      {(currentPage - 1) * pageSize + index + 1}
                     </TableCell>
                     <TableCell className="px-3 py-2.5 text-xs whitespace-nowrap">
                       {row.dateLabel}
@@ -605,7 +610,7 @@ export default function EmployeeClockReport() {
                       {row.totalWork}
                     </TableCell>
                     <TableCell className="px-3 py-2.5 text-xs tabular-nums">
-                      ${row.totalTip.toFixed(2)}
+                      ${row.tip}
                     </TableCell>
                     <TableCell className="px-3 py-2.5">
                       <Tooltip>

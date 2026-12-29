@@ -81,9 +81,9 @@ export async function readRestaurantShiftList(db: Pick<Client, "query">, scope: 
     `SELECT "id"::text AS id, "shift_id"::text AS shift_id, "shift_code", "station_code", "station_name",
       "business_date"::text AS business_date, "batchid"::text AS batchid, "batch_code", "shift_start", "shift_end", "status"
      FROM ${reportTable(scope.schemaName)}
-     WHERE "store_id" = $1 AND "business_date" >= $2::date AND "business_date" <= $3::date
+     WHERE "business_date" >= $1::date AND "business_date" <= $2::date
      ORDER BY "shift_start" DESC NULLS LAST, "id" DESC`,
-    [scope.storeCode, filters.from, filters.to],
+    [filters.from, filters.to],
   );
   return result.rows.map((row) => listRow(row as Record<string, unknown>));
 }
@@ -93,8 +93,8 @@ export async function readRestaurantShiftDetail(db: Pick<Client, "query">, scope
     `SELECT "id"::text AS id, "shift_id"::text AS shift_id, "shift_code", "station_code", "station_name",
       "business_date"::text AS business_date, "batchid"::text AS batchid, "batch_code", "shift_start", "shift_end", "status",
       "summary", "department_sales", "cash_audit", "card_payments", "return_void_trans", "discounts", "void_items"
-     FROM ${reportTable(scope.schemaName)} WHERE "store_id" = $1 AND "id" = $2::bigint`,
-    [scope.storeCode, id],
+     FROM ${reportTable(scope.schemaName)} WHERE "id" = $1::bigint`,
+    [id],
   );
   if (!result.rowCount) return null;
   const record = result.rows[0] as Record<string, unknown>;

@@ -11,6 +11,15 @@ import {
 } from "../src/lib/reporting/snapshot.ts";
 import { parseRestaurantShift } from "../src/lib/reporting/restaurant-shift-snapshot.ts";
 import { syncRestaurantShift } from "../src/lib/reporting/restaurant-shift-sync.ts";
+import { parseRestaurantDayEnd } from "../src/lib/reporting/restaurant-day-end-snapshot.ts";
+import { syncRestaurantDayEnd } from "../src/lib/reporting/restaurant-day-end-sync.ts";
+import { parseRestaurantEmployeeClock } from "../src/lib/reporting/restaurant-employee-clock-snapshot.ts";
+import { syncRestaurantEmployeeClock } from "../src/lib/reporting/restaurant-employee-clock-sync.ts";
+import { parseRestaurantTransactionDetail } from "../src/lib/reporting/restaurant-transaction-detail-snapshot.ts";
+import { syncRestaurantTransactionDetail } from "../src/lib/reporting/restaurant-transaction-detail-sync.ts";
+import { readRestaurantEmployeeClockList } from "../src/lib/reporting/restaurant-employee-clock-read.ts";
+import { readRestaurantDayEndDetail, readRestaurantDayEndList, readRestaurantDayEndRange } from "../src/lib/reporting/restaurant-day-end-read.ts";
+import { aggregateRestaurantDayEnds } from "../src/lib/reporting/restaurant-week-end.ts";
 import { readRestaurantShiftList } from "../src/lib/reporting/restaurant-shift-read.ts";
 import { syncBatchSnapshot, syncOrderSnapshot } from "../src/lib/reporting/sync.ts";
 import {
@@ -214,7 +223,7 @@ test("missing SQL provisioning function is repairable without resetting a db-pus
         [mapping.schema_name],
       )
     ).rows[0].n,
-    6,
+    9,
   );
   await db.query(
     `INSERT INTO ${mapping.schema_name}.tbl_rpt_order (store_code, order_code, business_date, created_at, source_revision, snapshot_hash)
@@ -293,6 +302,26 @@ test("snapshot validation enforces complete arrays, store ownership, relations, 
   assert.equal(samples.length, 2);
   assert.equal(parseRestaurantShift(samples[0]).shift.summary.lines.length, 11);
   assert.equal(parseRestaurantShift(samples[1]).shift.status, "Open");
+  const dayEnds = JSON.parse(await readFile(new URL("../docs/postman/store-reporting-restaurant-day-end.postman_data.json", import.meta.url), "utf8"));
+  assert.equal(dayEnds.length, 5);
+  assert.throws(() => parseRestaurantDayEnd(dayEnds), /one day-end/);
+  assert.equal(parseRestaurantDayEnd(dayEnds[0]).day_end.batch_code, "4");
+  assert.equal(parseRestaurantDayEnd(dayEnds[0]).day_end.summary.lines.length, 11);
+  assert.equal(parseRestaurantDayEnd(dayEnds[3]).day_end.menu_item_stock.length, 2);
+  assert.throws(() => parseRestaurantDayEnd({ request_id: "s", day_end: { batch_id: "4", status: "OPEN", business_date: "2026-09-10" } }), /batch_code/);
+  const clocks = JSON.parse(await readFile(new URL("../docs/postman/store-reporting-restaurant-employee-clock.postman_data.json", import.meta.url), "utf8"));
+  assert.equal(clocks.length, 4);
+  assert.throws(() => parseRestaurantEmployeeClock(clocks), /one employee clock/);
+  assert.equal(parseRestaurantEmployeeClock(clocks[0]).employee_clock.status, "CLOCKED_OUT");
+  assert.equal(parseRestaurantEmployeeClock(clocks[1]).employee_clock.clock_out, null);
+  assert.equal(parseRestaurantEmployeeClock(clocks[3]).employee_clock.breaks.length, 1);
+  assert.throws(() => parseRestaurantEmployeeClock({ request_id: "s", employee_clock: { clock_id: "1", status: "CLOCK_IN", business_date: "2026-09-22", clock_out: "17:00" } }), /clock_out/);
+  const transactions = JSON.parse(await readFile(new URL("../docs/postman/store-reporting-restaurant-transaction-detail.postman_data.json", import.meta.url), "utf8"));
+  assert.equal(transactions.length, 3);
+  assert.throws(() => parseRestaurantTransactionDetail(transactions), /one transaction detail/);
+  assert.equal(parseRestaurantTransactionDetail(transactions[0]).transaction_detail.items.length, 2);
+  assert.equal(parseRestaurantTransactionDetail(transactions[2]).transaction_detail.trans_type, "RETURN");
+  assert.throws(() => parseRestaurantTransactionDetail({ request_id: "s", transaction_detail: { transaction_id: "1" } }), /business_date/);
   const batch = parseBatchSnapshot({ request_id: "b", source_revision: "1", batch: { store_code: "DT01", batch_code: "BATCH-A" } }, "DT01");
   assert.equal(batch.batch.batch_code, "BATCH-A");
 });
@@ -511,6 +540,97 @@ test("report filter validation and cache keys isolate stores and filters", () =>
     reportingQueryKey("DT01", filters),
     reportingQueryKey("WS01", filters),
   );
+});
+
+function weekDay(overrides) {
+  return {
+    batch_id: "1",
+    batch_code: "1",
+    status: "CLOSED",
+    business_date: "2026-09-07",
+    batch_start: null,
+    batch_end: null,
+    terminal_name: "MJ",
+    summary: { user_name: null, lines: [] },
+    department_sales: [],
+    service_summary: [],
+    tax_summary: [],
+    tender_summary: [],
+    tips_fees: [],
+    card_summary: [],
+    device_summary: [],
+    cash_audit: [],
+    rounding_adjustment: [],
+    external_payment: [],
+    gift_card_payment: [],
+    gift_card_purchase: [],
+    void_items: [],
+    return_void_trans: [],
+    discounts: [],
+    employee_clock: [],
+    menu_item_stock: [],
+    ...overrides,
+  };
+}
+
+test("restaurant week-end adds matching day-end sections", () => {
+  const first = weekDay({
+    terminal_name: "MJ, MS27",
+    summary: {
+      user_name: "Marco",
+      lines: [
+        { label: "Net Sales", value: "10.00", kind: "money" },
+        { label: "Transactions", value: "2", kind: "count" },
+        { label: "Total Working Hours", value: "1:47", kind: "text" },
+      ],
+    },
+    department_sales: [
+      { no: 1, name: "Beer", trans: 1, qty: "1.00", amount: "10.00", discount: "-4.00", discount_pct: "0.00", subtotal: "8.00", tax: "1.00", total: "9.00", sales_pct: "0.00" },
+    ],
+    rounding_adjustment: [{ label: "# Cash Transactions (2)", amount: "0.10" }],
+    cash_audit: [{ no: 4, shift: 1, employee: "Mahir", open: "0.00", sales: "1.00", tip: "0.00", close: "0.00", total: "1.00", cash_gratuity: "0.00", non_cash_tip: "0.00", cash_tip: "0.00", non_cash_tip_withheld: "0.00", gratuity_withheld: "0.00", owed_to_rest: "0.00", received: "0.00" }],
+    menu_item_stock: [{ no: 1, name: "Old", sku: "A", on_hand: "1.00", status: "Low" }],
+  });
+  const second = weekDay({
+    business_date: "2026-09-08",
+    terminal_name: "MS27",
+    summary: {
+      user_name: "Asha",
+      lines: [
+        { label: "Net Sales", value: "5.50", kind: "money" },
+        { label: "Transactions", value: "3", kind: "count" },
+        { label: "Total Working Hours", value: "0:13", kind: "text" },
+      ],
+    },
+    department_sales: [
+      { no: 1, name: "Beer", trans: 2, qty: "2.00", amount: "10.00", discount: "-2.00", discount_pct: "0.00", subtotal: "8.00", tax: "1.00", total: "9.00", sales_pct: "0.00" },
+      { no: 2, name: "Food", trans: 1, qty: "1.00", amount: "10.00", discount: "-4.00", discount_pct: "0.00", subtotal: "4.00", tax: "0.00", total: "4.00", sales_pct: "0.00" },
+    ],
+    rounding_adjustment: [{ label: "# Cash Transactions (3)", amount: "0.15" }],
+    cash_audit: [{ no: 9, shift: 2, employee: "Asha", open: "0.00", sales: "2.00", tip: "0.00", close: "0.00", total: "2.00", cash_gratuity: "0.00", non_cash_tip: "0.00", cash_tip: "0.00", non_cash_tip_withheld: "0.00", gratuity_withheld: "0.00", owed_to_rest: "0.00", received: "0.00" }],
+    menu_item_stock: [{ no: 1, name: "New", sku: "A", on_hand: "4.00", status: "In stock" }],
+  });
+  const week = aggregateRestaurantDayEnds([first, second]);
+  assert.equal(week.batch_count, 2);
+  assert.deepEqual(week.terminals, ["MJ", "MS27"]);
+  assert.equal(week.day_end.summary.user_name, "Marco, Asha");
+  assert.equal(week.day_end.summary.lines.find((line) => line.label === "Net Sales").value, "15.50");
+  assert.equal(week.day_end.summary.lines.find((line) => line.label === "Transactions").value, "5");
+  assert.equal(week.day_end.summary.lines.find((line) => line.label === "Total Working Hours").value, "2:00");
+  assert.equal(week.day_end.department_sales[0].name, "Beer");
+  assert.equal(week.day_end.department_sales[0].trans, 3);
+  assert.equal(week.day_end.department_sales[0].subtotal, "16.00");
+  assert.equal(week.day_end.department_sales[0].sales_pct, "80.00");
+  assert.equal(week.day_end.department_sales[0].discount_pct, "60.00");
+  assert.equal(week.day_end.department_sales[1].sales_pct, "20.00");
+  assert.equal(week.day_end.department_sales[1].discount_pct, "40.00");
+  assert.equal(week.day_end.rounding_adjustment[0].label, "# Cash Transactions (5)");
+  assert.equal(week.day_end.rounding_adjustment[0].amount, "0.25");
+  assert.equal(week.day_end.cash_audit.length, 2);
+  assert.equal(week.day_end.cash_audit[0].no, 1);
+  assert.equal(week.day_end.cash_audit[1].employee, "Asha");
+  assert.equal(week.day_end.menu_item_stock.length, 1);
+  assert.equal(week.day_end.menu_item_stock[0].on_hand, "4.00");
 });
 
 test("PostgreSQL reporting migrations, atomic snapshots, isolation and aggregation", async (t) => {
@@ -839,12 +959,14 @@ test("PostgreSQL reporting migrations, atomic snapshots, isolation and aggregati
     async () => {
       const columns = (
         await db.query(
-          "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'store_dt01' AND ((table_name = 'tbl_rpt_order' AND column_name = 'employee_name') OR (table_name = 'tbl_rpt_payment' AND column_name = 'station_name') OR table_name IN ('tbl_rpt_batch', 'tbl_rpt_shift', 'sync_master_requests'))",
+          "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'store_dt01' AND ((table_name = 'tbl_rpt_order' AND column_name = 'employee_name') OR (table_name = 'tbl_rpt_payment' AND column_name = 'station_name') OR table_name IN ('tbl_rpt_batch', 'tbl_rpt_shift', 'tbl_rpt_day_end', 'sync_master_requests'))",
         )
       ).rows;
       assert.ok(columns.some((row) => row.column_name === "employee_name"));
       assert.ok(columns.some((row) => row.column_name === "station_name"));
       assert.ok(columns.some((row) => row.table_name === "tbl_rpt_batch"));
+      assert.ok(columns.some((row) => row.table_name === "tbl_rpt_day_end" && row.column_name === "summary"));
+      assert.equal(columns.some((row) => row.table_name === "tbl_rpt_shift" && row.column_name === "store_id"), false);
       assert.ok(columns.some((row) => row.table_name === "tbl_rpt_shift" && row.column_name === "summary"));
       assert.ok(columns.some((row) => row.table_name === "tbl_rpt_shift" && row.column_name === "department_sales"));
       assert.ok(columns.some((row) => row.table_name === "sync_master_requests"));
@@ -853,13 +975,68 @@ test("PostgreSQL reporting migrations, atomic snapshots, isolation and aggregati
       assert.equal((await syncRestaurantShift(db, scope, shift)).status, "accepted");
       assert.equal((await syncRestaurantShift(db, scope, shift)).status, "duplicate");
       assert.equal(
-        (await db.query("SELECT store_id, shift_code, status FROM store_dt01.tbl_rpt_shift")).rows[0].store_id,
-        "DT01",
-      );
-      assert.equal(
         (await db.query("SELECT shift_code FROM store_dt01.tbl_rpt_shift")).rows[0].shift_code,
         "Shift# 7",
       );
+      const dayEnds = JSON.parse(await readFile(new URL("../docs/postman/store-reporting-restaurant-day-end.postman_data.json", import.meta.url), "utf8"));
+      const dayEnd = parseRestaurantDayEnd(dayEnds[0]);
+      assert.equal((await syncRestaurantDayEnd(db, scope, dayEnd)).status, "accepted");
+      assert.equal((await syncRestaurantDayEnd(db, scope, dayEnd)).status, "duplicate");
+      const changed = structuredClone(dayEnd);
+      changed.request_id = "restaurant-day-end-4-fix";
+      changed.day_end.terminal_name = "REG9";
+      assert.equal((await syncRestaurantDayEnd(db, scope, changed)).status, "accepted");
+      assert.equal(
+        (await db.query("SELECT batch_code, terminal_name FROM store_dt01.tbl_rpt_day_end")).rows[0].terminal_name,
+        "REG9",
+      );
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM store_dt01.tbl_rpt_day_end")).rows[0].n, 1);
+      const dayEndRows = await readRestaurantDayEndList(db, { ...scope, timezone: "Asia/Kolkata" }, { from: "2026-09-10", to: "2026-09-10" });
+      assert.equal(dayEndRows.length, 1);
+      assert.equal(dayEndRows[0].batch_code, "4");
+      assert.equal(dayEndRows[0].terminal_name, "REG9");
+      assert.equal(dayEndRows[0].status, "CLOSED");
+      assert.equal((await readRestaurantDayEndList(db, { ...scope, timezone: "Asia/Kolkata" }, { from: "2026-09-21", to: "2026-09-21" })).length, 0);
+      const dayEndDetail = await readRestaurantDayEndDetail(db, { ...scope, timezone: "Asia/Kolkata" }, dayEndRows[0].id);
+      assert.equal(dayEndDetail.batch_code, "4");
+      assert.equal(dayEndDetail.summary.lines.length, 11);
+      assert.equal(dayEndDetail.department_sales.length, 6);
+      assert.equal(await readRestaurantDayEndDetail(db, { ...scope, timezone: "Asia/Kolkata" }, "999999"), null);
+      const weekRows = await readRestaurantDayEndRange(db, { ...scope, timezone: "Asia/Kolkata" }, { from: "2026-09-07", to: "2026-09-13" });
+      assert.equal(weekRows.length, 1);
+      const week = aggregateRestaurantDayEnds(weekRows);
+      assert.equal(week.batch_count, 1);
+      assert.deepEqual(week.terminals, ["REG9"]);
+      assert.equal(week.day_end.summary.lines.find((line) => line.label === "Net Sales").value, "630.39");
+      assert.equal(week.day_end.department_sales.length, 6);
+      assert.equal(aggregateRestaurantDayEnds([]).batch_count, 0);
+      const clocks = JSON.parse(await readFile(new URL("../docs/postman/store-reporting-restaurant-employee-clock.postman_data.json", import.meta.url), "utf8"));
+      const clock = parseRestaurantEmployeeClock(clocks[0]);
+      assert.equal((await syncRestaurantEmployeeClock(db, scope, clock)).status, "accepted");
+      assert.equal((await syncRestaurantEmployeeClock(db, scope, clock)).status, "duplicate");
+      const changedClock = structuredClone(clock);
+      changedClock.request_id = "restaurant-employee-clock-1-fix";
+      changedClock.employee_clock.total_tip = "1.25";
+      assert.equal((await syncRestaurantEmployeeClock(db, scope, changedClock)).status, "accepted");
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM store_dt01.tbl_rpt_employee_clock")).rows[0].n, 1);
+      assert.equal((await db.query("SELECT total_tip::text AS tip FROM store_dt01.tbl_rpt_employee_clock")).rows[0].tip, "1.25");
+      const clockRows = await readRestaurantEmployeeClockList(db, { ...scope, timezone: "Asia/Kolkata" }, { from: "2026-09-22", to: "2026-09-22" });
+      assert.equal(clockRows.length, 1);
+      assert.equal(clockRows[0].employee_name, "Acute POS");
+      assert.equal(clockRows[0].total_tip, "1.25");
+      assert.equal(clockRows[0].status, "CLOCKED_OUT");
+      assert.deepEqual(clockRows[0].breaks, []);
+      assert.equal((await readRestaurantEmployeeClockList(db, { ...scope, timezone: "Asia/Kolkata" }, { from: "2026-09-21", to: "2026-09-21" })).length, 0);
+      const transactions = JSON.parse(await readFile(new URL("../docs/postman/store-reporting-restaurant-transaction-detail.postman_data.json", import.meta.url), "utf8"));
+      const transaction = parseRestaurantTransactionDetail(transactions[0]);
+      assert.equal((await syncRestaurantTransactionDetail(db, scope, transaction)).status, "accepted");
+      assert.equal((await syncRestaurantTransactionDetail(db, scope, transaction)).status, "duplicate");
+      const changedTransaction = structuredClone(transaction);
+      changedTransaction.request_id = "restaurant-transaction-1-fix";
+      changedTransaction.transaction_detail.total = "54.00";
+      assert.equal((await syncRestaurantTransactionDetail(db, scope, changedTransaction)).status, "accepted");
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM store_dt01.tbl_rpt_transaction_detail")).rows[0].n, 1);
+      assert.equal((await db.query("SELECT total::text AS total FROM store_dt01.tbl_rpt_transaction_detail")).rows[0].total, "54.00");
       const listed = await readRestaurantShiftList(db, { ...scope, timezone: "Asia/Kolkata" }, { from: "2026-09-10", to: "2026-09-10" });
       assert.equal(listed.length, 1);
       assert.equal(listed[0].batch_code, "BATCH-20260910");

@@ -3,6 +3,12 @@ import type { StoreType } from "@/lib/store-type";
 export type AdminStore = {
   storeCode: string;
   name: string;
+  address: string;
+  city: string;
+  state: string;
+  zipcode: string;
+  phone: string;
+  fax: string;
   timezone: string;
   storeType: StoreType;
   active: boolean;

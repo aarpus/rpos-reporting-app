@@ -22,11 +22,11 @@ Deployment code targets OpenNext on Cloudflare Workers with `nodejs_compat`. `wr
 
 ## Frontend
 
-`src/app/layout.tsx` supplies metadata, Inter font, theme, global CSS and Sonner. `providers.tsx` creates a QueryClient per mounted provider and wraps SessionProvider. `(dashboard)/layout.tsx` checks `auth()`, reads the selection cookie, obtains accessible stores, and renders `DashboardLayout`. The route group adds no URL prefix. `DashboardLayout` provides responsive sidebar/header/mobile navigation and `StoreProvider`.
+`src/app/layout.tsx` supplies metadata, Inter font, theme, global CSS and Sonner. Its local `src/components/theme-provider.tsx` wrapper keeps the next-themes bootstrap executable in server HTML and marks the script as inert text on client renders, where next-themes effects apply the theme. This avoids the React 19 client-script warning while retaining the initial theme bootstrap, saved preference, system theme, and existing `useTheme` consumers. `providers.tsx` creates a QueryClient per mounted provider and wraps SessionProvider. `(dashboard)/layout.tsx` checks `auth()`, reads the selection cookie, obtains accessible stores, and renders `DashboardLayout`. The route group adds no URL prefix. `DashboardLayout` provides responsive sidebar/header/mobile navigation and `StoreProvider`.
 
 Store switches call `/api/store-selection`, update context, invalidate queries, and refresh server rendering. The provider is keyed by initial selection and available codes. Reporting queries include store and filters in cache keys; live report subtrees remount on store changes. Fetch uses abort signals for reporting requests. Notifications poll every 30 seconds and invalidate when service-worker messages arrive. The inbox UI currently requests only the first API page.
 
-Page-specific `_components` are colocated with report routes. Shared controls are in `src/components/tailgrids/core/`; these wrap accessible component libraries and class-variance-authority styles. CSS semantic tokens are centralized in `globals.css`, `css/default.css`, and `css/dark.css`.
+Page-specific `_components` are colocated with report routes. Shared controls are in `src/components/tailgrids/core/`; these wrap accessible component libraries and class-variance-authority styles. CSS semantic tokens are centralized in `globals.css`, `css/default.css`, and `css/dark.css`. The shared `Dialog` uses a fixed React Aria `ModalOverlay` at z-50 above the dashboard header (z-40), with a dimmed backdrop and viewport-bounded scrolling panel. Modal height and overflow belong to the shared component, so long admin forms remain reachable.
 
 ## Backend and database
 

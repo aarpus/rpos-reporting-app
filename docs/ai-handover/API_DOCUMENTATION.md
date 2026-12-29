@@ -13,7 +13,7 @@ Source: every `src/app/api/**/route.ts` in the working tree. Requests/responses 
 | Shape | Fields |
 | --- | --- |
 | StoreSummary | `storeCode`, `name`, `timezone`, `storeType` (`RESTAURANT` or `RETAIL`) |
-| AdminStore | StoreSummary + `active`, `assignedUserCount`, `createdAt`, `updatedAt` (ISO timestamps) |
+| AdminStore | StoreSummary + `address`, `city`, `state`, `zipcode`, `phone`, `fax` (strings), `active`, `assignedUserCount`, `createdAt`, `updatedAt` (ISO timestamps) |
 | AdminUser | `id` string, `name`, `email`, `active`, `assignedStoreCount`, `createdAt` |
 | StoreAccessUser | `id` string, `name`, `email`, `active`, `assigned` |
 | UserAccessStore | `storeCode`, `name`, `active`, `assigned` |
@@ -36,8 +36,8 @@ These shapes are implemented in `src/types/{store-admin,user-admin}.ts` and `src
 | Method/path | Input | Success | Validation/errors | Source |
 | --- | --- | --- | --- | --- |
 | GET `/api/admin/stores` | none | 200 `{stores: AdminStore[]}` including inactive stores | Admin 401/403 | `src/app/api/admin/stores/route.ts` |
-| POST `/api/admin/stores` | `{storeCode,name,timezone,storeType}` where `storeType` is `RESTAURANT` or `RETAIL` | 201 `{store: AdminStore}` | 400 parser/provisioning FK/check; 409 uniqueness; 503 missing function/EXECUTE or retail table SQL | same |
-| PATCH `/api/admin/stores/[storeCode]` | nonempty subset `{name?,timezone?,active?}` | 200 `{store}` | 400 validation, including any attempt to send `storeType`; 404 missing store | `src/app/api/admin/stores/[storeCode]/route.ts` |
+| POST `/api/admin/stores` | `{storeCode,name,timezone,storeType,address?,city?,state?,zipcode?,phone?,fax?}` where `storeType` is `RESTAURANT` or `RETAIL` | 201 `{store: AdminStore}` | 400 parser/provisioning FK/check; 409 uniqueness; 503 missing function/EXECUTE or retail table SQL | same |
+| PATCH `/api/admin/stores/[storeCode]` | nonempty subset `{name?,timezone?,active?,address?,city?,state?,zipcode?,phone?,fax?}` | 200 `{store}` | 400 validation, including any attempt to send `storeType`; 404 missing store | `src/app/api/admin/stores/[storeCode]/route.ts` |
 | GET `/api/admin/stores/[storeCode]/access` | path code | 200 `{users: StoreAccessUser[]}` (USER accounts only) | 404 missing store | `src/app/api/admin/stores/[storeCode]/access/route.ts` |
 | GET `/api/admin/stores/[storeCode]/pos-credentials` | path code | 200 `{credentials:[{keyId,active,createdAt}]}`; no secrets | 404 missing/invalid store | `src/app/api/admin/stores/[storeCode]/pos-credentials/route.ts` |
 | POST same POS credential path | empty body | 201 `{storeCode,keyId,secret}`; secret returned once | 404 missing/invalid store; 409 inactive store; 503 missing or invalid `POS_CREDENTIAL_ENCRYPTION_KEY` | same |
@@ -49,6 +49,8 @@ These shapes are implemented in `src/types/{store-admin,user-admin}.ts` and `src
 | PUT same access path | `{storeCodes: string[]}` | 200 `{assignedStoreCount}` | 400 invalid/unknown code; 404 user | same |
 
 All admin rows require Admin authorization (401/403). Access PUT replaces assignments; empty array clears them. Validators deduplicate arrays up to 10,000 entries. Name/email/password/timezone limits and blank password semantics are in [BUSINESS_LOGIC.md](BUSINESS_LOGIC.md). Validators ignore unsupported admin fields rather than offering generic role/schema mutation.
+
+Store contact fields are optional trimmed strings: address <=500, city/state <=120, zipcode <=20, phone/fax <=40 characters. Omitted create fields default to empty strings; omitted PATCH fields stay unchanged. Send an empty string to clear a field. Numbers and null are rejected. These fields are currently used only by store administration; report use is deferred. Apply the standalone SQL in `prisma/migrations/20261224000000_store_contact_fields/migration.sql` before running the updated admin flow; do not deploy the entire legacy migration chain to repair ID drift.
 
 ## Inbox, preferences and device subscriptions
 
@@ -130,7 +132,7 @@ Same POS signature, size limit, and status codes as the order endpoint. Source `
 
 ### POST `/api/pos/reporting/restaurant/shift`
 
-Source `src/app/api/pos/reporting/restaurant/shift/route.ts`, `src/lib/reporting/restaurant-shift-snapshot.ts`, `restaurant-shift-sync.ts`. Same HMAC headers and restaurant-store check as the order route. The body is `{ request_id, shift }`. It does not use `source_revision` or `store_code`. `request_id` is returned and is not stored. `store_id` is the signed store code. The same `shift_id` and content returns 200 `{status:"duplicate",request_id,shift_id}`. Changed content overwrites that id and returns 201 `{status:"accepted",request_id,shift_id}`. `Close` requires `shift_end`. `Open` may leave `shift_end` null. Money values are exact two-decimal strings. Omitted JSON sections are stored empty. A batch row is not required. Header Cache-Control=no-store. The route writes `tbl_rpt_shift` only.
+Source `src/app/api/pos/reporting/restaurant/shift/route.ts`, `src/lib/reporting/restaurant-shift-snapshot.ts`, `restaurant-shift-sync.ts`. Same HMAC headers and restaurant-store check as the order route. The body is `{ request_id, shift }`. It does not use `source_revision` or `store_code`. `request_id` is returned and is not stored. The signed store selects the schema; the row has no `store_id`. The same `shift_id` and content returns 200 `{status:"duplicate",request_id,shift_id}`. Changed content overwrites that id and returns 201 `{status:"accepted",request_id,shift_id}`. `Close` requires `shift_end`. `Open` may leave `shift_end` null. Money values are exact two-decimal strings. Omitted JSON sections are stored empty. A batch row is not required. Header Cache-Control=no-store. The route writes `tbl_rpt_shift` only.
 
 ```json
 {
@@ -153,11 +155,103 @@ Source `src/app/api/pos/reporting/restaurant/shift/route.ts`, `src/lib/reporting
 
 `summary` is an object with optional `user_name` and `lines`. Each line is `{label,value,kind}` and `kind` is `money`, `count`, or `text`. `department_sales`, `cash_audit`, `card_payments`, `return_void_trans`, `discounts`, and `void_items` are arrays of at most 200 objects. The full sample that fills the Shift End detail is `docs/postman/store-reporting-shift.postman_data.json`. Batch samples stay in `docs/postman/store-reporting-batch.postman_data.json` and are independent of this route.
 
+### POST `/api/pos/reporting/restaurant/day-end`
+
+Source `src/app/api/pos/reporting/restaurant/day-end/route.ts`, `src/lib/reporting/restaurant-day-end-snapshot.ts`, `restaurant-day-end-sync.ts`. Same HMAC headers and restaurant-store check as the shift route. The body is `{ request_id, day_end }`. It does not use `source_revision` or `store_code`. `request_id` is returned and is not stored. The signed store selects the schema; the row has no `store_id`. The same `batch_id` and content returns 200 `{status:"duplicate",request_id,batch_id}`. Changed content overwrites that id and returns 201 `{status:"accepted",request_id,batch_id}`. More than one stored row with that `batch_id` returns 409. `CLOSED` requires `batch_end`. `OPEN` may leave `batch_end` null. Status is `OPEN` or `CLOSED`. Money values are exact two-decimal strings. Omitted JSON sections are stored empty. A batch row is not required. Header Cache-Control=no-store. The route writes `tbl_rpt_day_end` only. The sample file is an array; Postman sends one object per request. Samples: `docs/postman/store-reporting-restaurant-day-end.postman_data.json`.
+
+```json
+{
+  "request_id": "restaurant-day-end-4",
+  "day_end": {
+    "batch_id": "4",
+    "batch_code": "4",
+    "status": "CLOSED",
+    "business_date": "2026-09-10",
+    "batch_start": "2026-09-10T13:40:00+05:30",
+    "batch_end": "2026-09-10T14:54:00+05:30",
+    "terminal_name": "MJ, MS27",
+    "summary": { "user_name": "Marco JACK", "lines": [{ "label": "Net Sales", "value": "630.39", "kind": "money" }] }
+  }
+}
+```
+
+`summary` matches the shift summary. Section arrays are at most 200 objects: `department_sales`, `service_summary`, `tax_summary`, `tender_summary`, `tips_fees`, `card_summary`, `device_summary`, `cash_audit`, `rounding_adjustment`, `external_payment`, `gift_card_payment`, `gift_card_purchase`, `void_items`, `return_void_trans`, `discounts`, `employee_clock`, and `menu_item_stock`. Each object must include every field for that section. `employee_clock.clock_out` may be an empty string. Clock times stay display text such as `10-09-2026 13:40`.
+
+### POST `/api/pos/reporting/restaurant/employee-clock`
+
+Source `src/app/api/pos/reporting/restaurant/employee-clock/route.ts`, `src/lib/reporting/restaurant-employee-clock-snapshot.ts`, `restaurant-employee-clock-sync.ts`. Same HMAC headers and restaurant-store check as the day-end route. The body is `{ request_id, employee_clock }`. It does not use `source_revision` or `store_code`. `request_id` is returned and is not stored. The signed store selects the schema; the row has no `store_id`. The same `clock_id` and content returns 200 `{status:"duplicate",request_id,clock_id}`. Changed content overwrites that id and returns 201 `{status:"accepted",request_id,clock_id}`. More than one stored row with that `clock_id` returns 409. Status is `CLOCK_IN` or `CLOCKED_OUT`. `CLOCK_IN` omits `clock_out`. `CLOCKED_OUT` requires `clock_out`. Clock times are `HH:MM`. `total_break` and `total_work` are `HH:MM`. `total_tip` is an exact two-decimal string. `breaks` is an array of at most 20 `{start,end,duration}` objects and may be omitted. The sample file is an array; Postman sends one object per request. Header Cache-Control=no-store. The route writes `tbl_rpt_employee_clock` only.
+
+```json
+{
+  "request_id": "restaurant-employee-clock-1",
+  "employee_clock": {
+    "clock_id": "1",
+    "business_date": "2026-09-22",
+    "employee_name": "Acute POS",
+    "status": "CLOCKED_OUT",
+    "clock_in": "16:54",
+    "clock_out": "17:06",
+    "total_break": "00:00",
+    "total_work": "00:11",
+    "total_tip": "0.00",
+    "breaks": []
+  }
+}
+```
+
+### POST `/api/pos/reporting/restaurant/transaction-detail`
+
+Source `src/app/api/pos/reporting/restaurant/transaction-detail/route.ts`, `src/lib/reporting/restaurant-transaction-detail-snapshot.ts`, `restaurant-transaction-detail-sync.ts`. Same HMAC headers and restaurant-store check as the day-end route. The body is `{ request_id, transaction_detail }`. It does not use `source_revision` or `store_code`. `request_id` is returned and is not stored. The signed store selects the schema; the row has no `store_id`. The same `transaction_id` and content returns 200 `{status:"duplicate",request_id,transaction_id}`. Changed content overwrites that id and returns 201 `{status:"accepted",request_id,transaction_id}`. More than one stored row with that `transaction_id` returns 409. Money fields are exact two-decimal strings. `transacted_at` is an ISO timestamp with an offset. `items` is an array of at most 100 `{id,name,sku,qty,amount}` objects. `payments` is an array of at most 20 `{id,method,amount}` objects. Both arrays may be omitted. `credit_card`, `department_code`, and `department_name` may be omitted. The sample file is an array for convenience; each HTTP request sends one object. Header Cache-Control=no-store.
+
+```json
+{
+  "request_id": "restaurant-transaction-1",
+  "transaction_detail": {
+    "transaction_id": "1001",
+    "business_date": "2026-09-22",
+    "transacted_at": "2026-09-22T16:54:00+05:30",
+    "check_no": "12",
+    "subtotal": "42.00",
+    "tax": "3.36",
+    "discount": "0.00",
+    "gratuity": "2.00",
+    "fees": "1.00",
+    "tips": "5.00",
+    "total": "53.36",
+    "paid_by": "Visa",
+    "terminal_name": "REG1",
+    "cashier_name": "Acute POS",
+    "trans_type": "PAID",
+    "credit_card": "411111******1111",
+    "department_code": "FOOD",
+    "department_name": "Food",
+    "items": [{ "id": "1", "name": "Burger", "sku": "B01", "qty": "1", "amount": "28.00" }],
+    "payments": [{ "id": "1", "method": "Visa", "amount": "53.36" }]
+  }
+}
+```
+
+### GET `/api/reporting/restaurant/employee-clock`
+
+Source `src/app/api/reporting/restaurant/employee-clock/route.ts`, `src/lib/reporting/restaurant-employee-clock-read.ts`. Session and registered store authorization. The store must be `RESTAURANT`. Required query `store_code`, `from`, and `to` (inclusive YYYY-MM-DD, from<=to). Rows whose `business_date` is inside that range are returned, newest date and clock-in first. Each row includes `id`, `clock_id`, `business_date`, `employee_name`, `status`, `clock_in`, `clock_out`, `total_break`, `total_work`, `total_tip`, and `breaks`. The restaurant Employee Clock screen uses this response for the list, totals, and the session dialog. Header Cache-Control=private, no-store. 200 `{storeCode,timezone,rows}`.
+
+### GET `/api/reporting/restaurant/day-end`
+
+Source `src/app/api/reporting/restaurant/day-end/route.ts`, `src/lib/reporting/restaurant-day-end-read.ts`. Session and registered store authorization. The store must be `RESTAURANT`. Required query `store_code`, `from`, and `to` (inclusive YYYY-MM-DD, from<=to). Rows whose `business_date` is inside that range are returned, newest `batch_end` first. Each row is `id`, `batch_id`, `batch_code`, `status`, `business_date`, `batch_start`, `batch_end`, and `terminal_name`. `id` is the report row id. The restaurant Day End list uses this response. Detail mode sends `id` and does not use the dates. Detail 200 is `{storeCode,timezone,day_end}` with every stored section. A missing id is 404. Header Cache-Control=private, no-store. List 200 `{storeCode,timezone,rows}`.
+
+### GET `/api/reporting/restaurant/week-end`
+
+Source `src/app/api/reporting/restaurant/week-end/route.ts`, `src/lib/reporting/restaurant-day-end-read.ts`, `restaurant-week-end.ts`. Same session and restaurant-store check as Day End. Required query `store_code`, `from`, and `to` (inclusive YYYY-MM-DD, from<=to). Every `tbl_rpt_day_end` row whose `business_date` is inside that range is combined into one report. Summary money and counts are added by label. A text line that is `H:MM` on every row is added as minutes. Departments, order types, tax, tenders, tips, cards, devices, external payments, and gift cards are added by name. Discount percent is each department's share of the absolute discount total. Sales percent is each department's share of subtotal. Cash audit, voids, returns, discounts, and clock rows stay as separate lines in date order and are renumbered. Menu stock keeps the latest business date in the range. 200 `{storeCode,timezone,from,to,batch_count,terminals,day_end}`. `batch_count` is 0 and the sections are empty when the week has no rows. Header Cache-Control=private, no-store.
+
+### GET `/api/reporting/restaurant/month-end`
+
+Source `src/app/api/reporting/restaurant/month-end/route.ts`. Same session, restaurant-store check, date query, and combined `tbl_rpt_day_end` report as Week End. The screen sends the first and last calendar day of the selected month. 200 `{storeCode,timezone,from,to,batch_count,terminals,day_end}`. Header Cache-Control=private, no-store.
+
 ### GET `/api/reporting/restaurant/shift-end`
 
 Source `src/app/api/reporting/restaurant/shift-end/route.ts`, `src/lib/reporting/restaurant-shift-read.ts`. Session and registered store authorization. The store must be `RESTAURANT`. Required query `store_code`. List mode also requires `from` and `to` (inclusive YYYY-MM-DD, from<=to) and keeps rows whose `business_date` is inside that range. Detail mode sends `id`, the report row id, and does not use the dates.
 
-The order, batch, and shift POS routes accept a store only when `public.stores.store_type` is `RESTAURANT`. A retail store receives 403 `Restaurant reporting is not available for this store.` The caller does not send a store type. The signed `X-Store-Code` selects the registered store, and the server reads its type.
+The order, batch, shift, and day-end POS routes accept a store only when `public.stores.store_type` is `RESTAURANT`. A retail store receives 403 `Restaurant reporting is not available for this store.` The caller does not send a store type. The signed `X-Store-Code` selects the registered store, and the server reads its type.
 
 ### POST `/api/pos/reporting/retail/shift`
 
@@ -326,9 +420,9 @@ Money/revision are strings; date string YYYY-MM-DD; serialized timestamps ISO; n
 
 ### GET `/api/reporting/transaction-detail`
 
-Source `src/app/api/reporting/transaction-detail/route.ts`, `src/lib/reporting/transaction-read.ts`, `transaction-types.ts`. Required store_code; either `from`,`to` or `order_code` (<=50). Order-code detail bypasses date/search filtering. Pagination limit 1–200 default 20, offset default 0. Optional trimmed search: `check_no`, `transaction_no`, `menu_item` (<=500); `credit_card` <=150; `sku` <=100; `paid_by`,`department`,`trans_type` <=50. Check/transaction/card/item/SKU use case-insensitive literal substring; tender/department/status exact matching. Unknown query parameters are not rejected or implemented as filters.
+Source `src/app/api/reporting/transaction-detail/route.ts`, `src/lib/reporting/transaction-read.ts`, `transaction-types.ts`. Session and registered store authorization. The store must be `RESTAURANT`. Reads `tbl_rpt_transaction_detail` only. Required `store_code`. List mode requires `from` and `to` (inclusive YYYY-MM-DD, from<=to) and matches `business_date`. Detail mode sends `id`, the report row id, and does not use the dates. Pagination limit 1–200 default 20, offset default 0. Optional trimmed search: `check_no`, `transaction_no`, `menu_item` (<=500); `credit_card` <=150; `sku` <=100; `paid_by` <=100; `department`,`trans_type` <=50. Check, transaction id, card, item name, and SKU use a case-insensitive literal substring. Paid by, department code, and transaction type match exactly. Unknown query parameters are not rejected.
 
-200 `{storeCode,timezone,rows,count,totals,options,detail}`. Rows: `id` order code, `checkNo`, `createdAt`, string amounts `subtotal,tax,discount,gratuity,fees,tips,total`, `paidBy`, `terminal`, placeholder `cashier`, `transType`. Totals: decimal strings `sales,refunds,average,tips,gratuity,fees`. Options: `tenders:string[]`, `departments:{id,label}[]`, `statuses:string[]`, drawn from all store data. Detail is null or a row plus `items:[{id,name,sku,qty,amount}]` and `payments:[{id,method,amount}]`. Count is total matching orders before pagination. Expected errors/cache headers match order reads; missing receipt is 404.
+200 `{storeCode,timezone,rows,count,totals,options,detail}`. Rows: `id` report row id, `transactionNo`, `checkNo`, `createdAt` from `transacted_at`, string amounts `subtotal,tax,discount,gratuity,fees,tips,total`, `paidBy`, `terminal`, `cashier`, `transType`. Totals are two-decimal strings. `sales` sums `PAID` totals. `refunds` is the absolute sum of `RETURN` totals. `average` averages `PAID` totals. Options are distinct paid-by, department, and transaction-type values from the whole table. Detail is null on a list, or the row plus stored `items` and `payments`. A missing id is 404. Header Cache-Control=private, no-store.
 
 ### GET `/api/reporting/retail/shift-end`
 
@@ -402,6 +496,9 @@ Generated from route source files, including the Auth.js handler re-export. HEAD
 | `/api/pos/reporting/restaurant/batch` | POST | `src/app/api/pos/reporting/restaurant/batch/route.ts` |
 | `/api/pos/reporting/restaurant/orders` | POST | `src/app/api/pos/reporting/restaurant/orders/route.ts` |
 | `/api/pos/reporting/restaurant/shift` | POST | `src/app/api/pos/reporting/restaurant/shift/route.ts` |
+| `/api/pos/reporting/restaurant/day-end` | POST | `src/app/api/pos/reporting/restaurant/day-end/route.ts` |
+| `/api/pos/reporting/restaurant/employee-clock` | POST | `src/app/api/pos/reporting/restaurant/employee-clock/route.ts` |
+| `/api/pos/reporting/restaurant/transaction-detail` | POST | `src/app/api/pos/reporting/restaurant/transaction-detail/route.ts` |
 | `/api/pos/reporting/retail/shift` | POST | `src/app/api/pos/reporting/retail/shift/route.ts` |
 | `/api/pos/reporting/retail/day-end-report` | POST | `src/app/api/pos/reporting/retail/day-end-report/route.ts` |
 | `/api/pos/reporting/retail/transaction-journal` | POST | `src/app/api/pos/reporting/retail/transaction-journal/route.ts` |
@@ -413,6 +510,10 @@ Generated from route source files, including the Auth.js handler re-export. HEAD
 | `/api/push-subscriptions` | POST, DELETE | `src/app/api/push-subscriptions/route.ts` |
 | `/api/reporting/orders` | GET | `src/app/api/reporting/orders/route.ts` |
 | `/api/reporting/restaurant/shift-end` | GET | `src/app/api/reporting/restaurant/shift-end/route.ts` |
+| `/api/reporting/restaurant/day-end` | GET | `src/app/api/reporting/restaurant/day-end/route.ts` |
+| `/api/reporting/restaurant/employee-clock` | GET | `src/app/api/reporting/restaurant/employee-clock/route.ts` |
+| `/api/reporting/restaurant/week-end` | GET | `src/app/api/reporting/restaurant/week-end/route.ts` |
+| `/api/reporting/restaurant/month-end` | GET | `src/app/api/reporting/restaurant/month-end/route.ts` |
 | `/api/reporting/retail/shift-end` | GET | `src/app/api/reporting/retail/shift-end/route.ts` |
 | `/api/reporting/retail/day-end` | GET | `src/app/api/reporting/retail/day-end/route.ts` |
 | `/api/reporting/retail/transaction-journal` | GET | `src/app/api/reporting/retail/transaction-journal/route.ts` |

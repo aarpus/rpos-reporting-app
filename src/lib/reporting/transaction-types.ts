@@ -1,5 +1,6 @@
 export type TransactionRow = {
   id: string;
+  transactionNo: string;
   checkNo: string;
   createdAt: string;
   subtotal: string;

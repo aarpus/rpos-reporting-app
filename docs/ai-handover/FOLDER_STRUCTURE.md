@@ -98,6 +98,8 @@ README.md
 database/001-auth.sql
 database/reporting/001-tables.sql
 database/reporting/restaurant/001-tables.sql
+database/reporting/restaurant/upgrades/003-employee-clock.sql
+database/reporting/restaurant/upgrades/004-transaction-detail.sql
 database/reporting/legacy-customer-001.sql
 docs/ai-handover/API_DOCUMENTATION.md
 docs/ai-handover/APPLICATION_FLOW.md
@@ -269,6 +271,7 @@ src/app/(dashboard)/report/employee-clock-in-out/_components/employee-clock-repo
 src/app/(dashboard)/report/employee-clock-in-out/page.tsx
 src/app/(dashboard)/report/month-end-report/_components/month-end-report-entry.tsx
 src/app/(dashboard)/report/month-end-report/_components/month-end-report.tsx
+src/app/(dashboard)/report/month-end-report/_components/restaurant-month-end-report.tsx
 src/app/(dashboard)/report/month-end-report/_components/retail-month-end-data.ts
 src/app/(dashboard)/report/month-end-report/_components/retail-month-end-report.tsx
 src/app/(dashboard)/report/month-end-report/page.tsx
@@ -335,6 +338,7 @@ src/app/(dashboard)/report/transaction-journal/view/[id]/page.tsx
 src/app/(dashboard)/report/week-end-report/_components/data.ts
 src/app/(dashboard)/report/week-end-report/_components/retail-week-end-data.ts
 src/app/(dashboard)/report/week-end-report/_components/retail-week-end-report.tsx
+src/app/(dashboard)/report/week-end-report/_components/restaurant-week-end-report.tsx
 src/app/(dashboard)/report/week-end-report/_components/week-end-report-entry.tsx
 src/app/(dashboard)/report/week-end-report/_components/week-end-report.tsx
 src/app/(dashboard)/report/week-end-report/page.tsx
@@ -373,6 +377,13 @@ src/app/api/pos/notification-events/route.ts
 src/app/api/pos/reporting/restaurant/batch/route.ts
 src/app/api/pos/reporting/restaurant/orders/route.ts
 src/app/api/pos/reporting/restaurant/shift/route.ts
+src/app/api/pos/reporting/restaurant/day-end/route.ts
+src/app/api/pos/reporting/restaurant/employee-clock/route.ts
+src/app/api/pos/reporting/restaurant/transaction-detail/route.ts
+src/app/api/reporting/restaurant/day-end/route.ts
+src/app/api/reporting/restaurant/employee-clock/route.ts
+src/app/api/reporting/restaurant/week-end/route.ts
+src/app/api/reporting/restaurant/month-end/route.ts
 src/app/api/pos/reporting/retail/shift/route.ts
 src/app/api/pos/reporting/retail/day-end-report/route.ts
 src/app/api/pos/reporting/retail/transaction-journal/route.ts
@@ -599,7 +610,7 @@ This index was extracted by reading every authored TS/TSX/MJS source file. Expor
 | `src/app/(dashboard)/report/day-end-report/_components/day-end-report.tsx` | 1171 | `DayEndReportView` |
 | `src/app/(dashboard)/report/day-end-report/page.tsx` | 10 | `metadata`, `DayEndReportPage` |
 | `src/app/(dashboard)/report/employee-clock-in-out/_components/data.ts` | 97 | `datePresets`, `DatePreset`, `ClockStatus`, `BreakSession`, `ClockSession`, `sessions`, `employeeOptions`, `reportTypeOptions`, `groupByOptions`, `parseDateKey` |
-| `src/app/(dashboard)/report/employee-clock-in-out/_components/employee-clock-report.tsx` | 711 | `EmployeeClockReport` |
+| `src/app/(dashboard)/report/employee-clock-in-out/_components/employee-clock-report.tsx` | 716 | `EmployeeClockReport` |
 | `src/app/(dashboard)/report/employee-clock-in-out/page.tsx` | 10 | `metadata`, `EmployeeClockReportPage` |
 | `src/app/(dashboard)/report/month-end-report/_components/month-end-report.tsx` | 337 | `MonthEndReportView` |
 | `src/app/(dashboard)/report/month-end-report/page.tsx` | 10 | `metadata`, `MonthEndReportPage` |
